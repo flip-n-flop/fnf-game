@@ -16,9 +16,11 @@ def update_version(version):
         # Isso evita qualquer ambiguidade com a string da nova versão.
         # 'm.group(1)' se refere ao primeiro grupo capturado (a parte 'bundleVersion: ').
         new_content, count = re.subn(
-            r"(\bbundleVersion:\s*).*",
+            r"^(\s*bundleVersion:\s*).*",
             lambda m: m.group(1) + version,
-            content
+            content,
+            count=1,
+            flags=re.MULTILINE,
         )
 
         if count == 0:

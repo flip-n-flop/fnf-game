@@ -33,7 +33,7 @@ public class LevelJsonLoader : MonoBehaviour
     [SerializeField] private TileBase wallTile;
 
     [Header("Placement Settings")]
-    [SerializeField] private int startX = 4;
+    [SerializeField] private int startX = 10;
     [SerializeField] private int floorYRow = 0;
     [SerializeField] private int ceilingYRow = 12;
 
@@ -365,7 +365,8 @@ public class LevelJsonLoader : MonoBehaviour
             tilemapRenderer.RenderClock(clockPattern, clockY, clockColor);
         }
 
-        tilemapRenderer.RenderTerrain(data.Floor, data.Ceiling, floorYRow, ceilingYRow, 3);
+        int terrainExtendRight = 10;
+        tilemapRenderer.RenderTerrain(data.Floor, data.Ceiling, floorYRow, ceilingYRow, terrainExtendRight);
         tilemapRenderer.CompleteStaticScenery(floorYRow, ceilingYRow);
 
         if (data.Obstacles?.Count > 0)
