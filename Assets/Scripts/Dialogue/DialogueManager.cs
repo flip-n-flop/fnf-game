@@ -1,6 +1,7 @@
 using UnityEngine;
 using UnityEngine.UIElements;
 using UnityEngine.Localization;
+using UnityEngine.InputSystem;
 
 public class DialogueManager : MonoBehaviour
 {
@@ -9,6 +10,9 @@ public class DialogueManager : MonoBehaviour
 
     [Header("Teste")]
     [SerializeField] private DialogueData dialogoTeste;
+
+    [Header("Input")]
+    [SerializeField] private InputActionReference avancarDialogoInput;
 
     private VisualElement dialogueRoot;
     private Label characterName;
@@ -33,6 +37,11 @@ public class DialogueManager : MonoBehaviour
         dialogueText = root.Q<Label>("DialogueText");
 
         dialogueRoot.style.display = DisplayStyle.None;
+
+        if (avancarDialogoInput != null)
+        {
+            avancarDialogoInput.action.performed += AoAvancarDialogo;
+        }
     }
 
     public void IniciarDialogo(DialogueData dialogo)
@@ -44,6 +53,7 @@ public class DialogueManager : MonoBehaviour
         indiceFalaAtual = 0;
 
         DialogoAtivo = true;
+        avancarDialogoInput?.action.Enable();
 
         escalaTempoAnterior = Time.timeScale;
         Time.timeScale = 0f;
@@ -58,7 +68,14 @@ public class DialogueManager : MonoBehaviour
         DialogueLine fala = dialogoAtual.falas[indiceFalaAtual];
 
         if (characterName != null)
-            characterName.text = fala.personagem;
+        {
+            string nome = fala.personagem.ToUpperInvariant();
+
+            if (nome.StartsWith("???"))
+                nome = "???";
+
+            characterName.text = nome.ToUpperInvariant();
+        }
 
         if (falaLocalizada != null)
         {
@@ -97,6 +114,14 @@ public class DialogueManager : MonoBehaviour
         ExibirFalaAtual();
     }
 
+    private void AoAvancarDialogo(InputAction.CallbackContext context)
+    {
+        if (!DialogoAtivo)
+            return;
+
+        AvancarDialogo();
+    }
+
     public void FinalizarDialogo()
     {
         if (!DialogoAtivo)
@@ -107,6 +132,8 @@ public class DialogueManager : MonoBehaviour
             falaLocalizada.StringChanged -= AtualizarTextoLocalizado;
             falaLocalizada = null;
         }
+
+        avancarDialogoInput?.action.Disable();
 
         dialogueRoot.style.display = DisplayStyle.None;
 
@@ -119,6 +146,12 @@ public class DialogueManager : MonoBehaviour
 
     private void OnDisable()
     {
+        if (avancarDialogoInput != null)
+        {
+            avancarDialogoInput.action.performed -= AoAvancarDialogo;
+            avancarDialogoInput.action.Disable();
+        }
+
         if (DialogoAtivo)
             FinalizarDialogo();
     }

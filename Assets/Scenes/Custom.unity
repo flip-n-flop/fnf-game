@@ -5285,6 +5285,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::DialogueManager
   hudDocument: {fileID: 199984141}
   dialogoTeste: {fileID: 11400000, guid: 015d25c17b97b264a953140d7a341ff9, type: 2}
+  avancarDialogoInput: {fileID: 0}
 --- !u!1 &1849092187
 GameObject:
   m_ObjectHideFlags: 0
