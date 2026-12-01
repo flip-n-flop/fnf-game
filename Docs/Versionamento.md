@@ -45,15 +45,19 @@ Todos os commits devem seguir o formato:
 
 Os tipos definem **em qual seção do `CHANGELOG.md`** a mudança aparecerá quando houver release na `main`:
 
-| Tipo | Seção no `CHANGELOG.md` | Exemplos |
-| :--- | :--- | :--- |
-| `feat` | **Features** | `feat(player): add death animation`, `feat: add rat enemy` |
-| `fix` | **Bug Fixes** | `fix(webgl): prevent loading screen crash on first frame` |
-| `art`, `ui` | **Art & UI** | `art: add spiderweb shader texture`, `ui(menu): adjust rebind spacing` |
-| `level`, `balance` | **Level & Gameplay** | `level: extend end of stage by 10 tiles` |
-| `perf`, `refactor` | **Performance & Refactor** | `refactor(settings): unify tab initialization` |
-| `docs` | **Documentation** | `docs: update versioning guide` |
-| `chore`, `ci`, `style`, `test`, `build` | *(oculto do changelog)* | `chore: update .gitignore`, `ci: refine release workflow` |
+| Tipo Principal | Sinônimos Aceitos | Seção no `CHANGELOG.md` | Exemplos |
+| :--- | :--- | :--- | :--- |
+| `feat` | `feature`, `add`, `new` | **Features** | `feat(player): add death animation`, `feat: add rat enemy` |
+| `fix` | `bugfix`, `adjust`, `update`, `improve`, `tweak`, `ajuste`, `correcao`, `correção` | **Fixes & Adjustments** | `fix(webgl): prevent loading screen crash`, `adjust(camera): tune tracking offset` |
+| `art`, `ui` | `arte`, `ux`, `visual` | **Art & UI** | `art: add spiderweb shader texture`, `ui(menu): adjust rebind spacing` |
+| `level`, `balance` | `fase`, `gameplay` | **Level & Gameplay** | `level: extend end of stage by 10 tiles` |
+| `perf`, `refactor` | — | **Performance & Refactor** | `refactor(settings): unify tab initialization` |
+| `docs` | `doc` | **Documentation** | `docs: update versioning guide` |
+| *(sem prefixo / outro)* | — | **General Updates** | `Mexe na movimentação e adiciona pressionar para pular` |
+| `chore`, `ci`, `style`, `test`, `build` | — | *(oculto do changelog)* | `chore: update .gitignore`, `ci: refine release workflow` |
+
+> **Esqueceu o prefixo? Sem problema!**
+> Commits sem prefixo (ou com um tipo diferente) **não quebram o CI**: eles continuam contando normalmente no `PATCH` da `develop` e aparecem automaticamente na seção **General Updates** quando sair a release na `main`.
 
 > **Nota sobre `!` e `BREAKING CHANGE`:** O CI **ignora** marcadores de breaking change para fins de versionamento, garantindo que o `MAJOR` nunca seja alterado por acidente.
 
@@ -103,7 +107,7 @@ git push origin main
 
 ### O que o CI faz automaticamente após o merge
 1. Calcula a próxima versão `MINOR` (ex.: `0.15.x` → `0.16.0`).
-2. Agrupa todos os commits desde a última tag `vX.Y.0` no `CHANGELOG.md` por categoria (`Features`, `Bug Fixes`, `Art & UI`, etc.).
+2. Agrupa todos os commits desde a última tag `vX.Y.0` no `CHANGELOG.md` por categoria (`Features`, `Fixes & Adjustments`, `Art & UI`, `General Updates`, etc.).
 3. Atualiza `bundleVersion` em `ProjectSettings/ProjectSettings.asset` para `0.16.0`.
 4. Cria **1 único commit** `chore(release): v0.16.0 [skip ci]`, a tag `v0.16.0` e publica a **GitHub Release** com as notas reais.
 5. No próximo push feito na `develop`, o `PATCH` reinicia automaticamente em `1` (`0.16.1`).

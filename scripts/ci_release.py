@@ -28,13 +28,13 @@ CHANGELOG_PATH = Path("CHANGELOG.md")
 
 TAG_MINOR_RE = re.compile(r"^v(\d+)\.(\d+)\.0$")
 COMMIT_HEADER_RE = re.compile(
-    r"^(?P<type>[a-zA-Z]+)(?:\((?P<scope>[^)]+)\))?(?P<breaking>!)?:\s*(?P<subject>.+)$"
+    r"^(?P<type>[a-zA-ZÀ-ÿ]+)(?:\((?P<scope>[^)]+)\))?(?P<breaking>!)?:\s*(?P<subject>.+)$"
 )
 
 # Order and display titles for changelog sections.
 SECTION_ORDER: List[Tuple[str, str]] = [
     ("feat", "Features"),
-    ("fix", "Bug Fixes"),
+    ("fix", "Fixes & Adjustments"),
     ("art", "Art & UI"),
     ("level", "Level & Gameplay"),
     ("perf", "Performance & Refactor"),
@@ -45,18 +45,30 @@ SECTION_ORDER: List[Tuple[str, str]] = [
 TYPE_TO_SECTION: Dict[str, str] = {
     "feat": "feat",
     "feature": "feat",
+    "add": "feat",
+    "new": "feat",
     "fix": "fix",
     "bugfix": "fix",
+    "adjust": "fix",
+    "update": "fix",
+    "improve": "fix",
+    "tweak": "fix",
+    "ajuste": "fix",
+    "correcao": "fix",
+    "correção": "fix",
     "art": "art",
+    "arte": "art",
     "ui": "art",
     "ux": "art",
     "visual": "art",
     "level": "level",
+    "fase": "level",
     "balance": "level",
     "gameplay": "level",
     "perf": "perf",
     "refactor": "perf",
     "docs": "docs",
+    "doc": "docs",
 }
 
 # Types intentionally omitted from player/team-facing changelog sections.
@@ -208,7 +220,7 @@ def build_release_notes(
             body_lines.append("")
 
     if other:
-        body_lines.append("### Other Changes")
+        body_lines.append("### General Updates")
         body_lines.append("")
         body_lines.extend(other)
         body_lines.append("")
