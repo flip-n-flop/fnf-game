@@ -381,7 +381,7 @@ MonoBehaviour:
   presetTileRow: 8
   clearTileRow: 6
   outputHighY: 1.25
-  labelFont: {fileID: 0}
+  labelFont: {fileID: 11400000, guid: a5e2201296268ed4caf3b0c4e94484c1, type: 2}
   signalFontSize: 6
   operationFontSize: 8
   signalColor: {r: 0.9, g: 0.9, b: 0.2, a: 1}
