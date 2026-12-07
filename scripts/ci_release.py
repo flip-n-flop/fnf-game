@@ -25,6 +25,7 @@ from typing import Dict, List, Optional, Tuple
 
 PROJECT_SETTINGS_PATH = Path("ProjectSettings/ProjectSettings.asset")
 CHANGELOG_PATH = Path("CHANGELOG.md")
+README_PATH = Path("README.md")
 
 TAG_MINOR_RE = re.compile(r"^v(\d+)\.(\d+)\.0$")
 COMMIT_HEADER_RE = re.compile(
@@ -172,6 +173,24 @@ def update_unity_version(version: str, dry_run: bool) -> bool:
     return True
 
 
+def update_readme_version(version: str, dry_run: bool) -> bool:
+    """Update the Dev version badge in README.md if present. Returns True if changed."""
+    if not README_PATH.exists():
+        return False
+    content = README_PATH.read_text(encoding="utf-8")
+    new_content, count = re.subn(
+        r"(https://img\.shields\.io/badge/Dev-)[^-]+(-[a-zA-Z0-9]+)",
+        lambda m: f"{m.group(1)}{version}{m.group(2)}",
+        content,
+        count=1,
+    )
+    if count == 0 or new_content == content:
+        return False
+    if not dry_run:
+        README_PATH.write_text(new_content, encoding="utf-8", newline="")
+    return True
+
+
 def build_release_notes(
     version: str,
     base_tag: Optional[str],
@@ -284,7 +303,9 @@ def main() -> int:
     if args.mode == "patch":
         patch = len(commits)
         new_version = f"{major}.{minor}.{patch}"
-        changed = update_unity_version(new_version, dry_run=args.dry_run)
+        unity_changed = update_unity_version(new_version, dry_run=args.dry_run)
+        readme_changed = update_readme_version(new_version, dry_run=args.dry_run)
+        changed = unity_changed or readme_changed
         print(
             f"[patch] base={base_tag or 'none'} commits={patch} "
             f"unity={current_unity_version} -> {new_version} changed={changed}"
@@ -312,6 +333,7 @@ def main() -> int:
     )
 
     update_unity_version(new_version, dry_run=args.dry_run)
+    update_readme_version(new_version, dry_run=args.dry_run)
     prepend_changelog(changelog_entry, dry_run=args.dry_run)
 
     if args.release_notes_file and not args.dry_run:
