@@ -101,6 +101,12 @@ public class LevelData
     public string LevelName { get; set; }
 
     /// <summary>
+    /// Flip-flop logic type for this level ("JK", "SR", "D", or "T"). Defaults to "JK".
+    /// </summary>
+    [JsonProperty("ffType")]
+    public string FFType { get; set; } = "JK";
+
+    /// <summary>
     /// Total number of clock cycles present in the level.
     /// </summary>
     [JsonProperty("clockCycles")]
@@ -138,6 +144,34 @@ public class LevelData
     [JsonProperty("kSignal")]
     [JsonConverter(typeof(BinaryBoolArrayConverter))]
     public bool[] KSignal { get; set; }
+
+    /// <summary>
+    /// Boolean signal sequence for the S (Set) input line in SR flip-flop levels.
+    /// </summary>
+    [JsonProperty("sSignal")]
+    [JsonConverter(typeof(BinaryBoolArrayConverter))]
+    public bool[] SSignal { get; set; }
+
+    /// <summary>
+    /// Boolean signal sequence for the R (Reset) input line in SR flip-flop levels.
+    /// </summary>
+    [JsonProperty("rSignal")]
+    [JsonConverter(typeof(BinaryBoolArrayConverter))]
+    public bool[] RSignal { get; set; }
+
+    /// <summary>
+    /// Boolean signal sequence for the D (Data) input line in D flip-flop levels.
+    /// </summary>
+    [JsonProperty("dSignal")]
+    [JsonConverter(typeof(BinaryBoolArrayConverter))]
+    public bool[] DSignal { get; set; }
+
+    /// <summary>
+    /// Boolean signal sequence for the T (Toggle) input line in T flip-flop levels.
+    /// </summary>
+    [JsonProperty("tSignal")]
+    [JsonConverter(typeof(BinaryBoolArrayConverter))]
+    public bool[] TSignal { get; set; }
 
     /// <summary>
     /// Boolean signal sequence for the asynchronous Preset input line.

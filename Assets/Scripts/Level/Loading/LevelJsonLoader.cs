@@ -106,9 +106,19 @@ public class LevelJsonLoader : MonoBehaviour
     /// </summary>
     private bool _hasClear;
 
+    /// <summary>
+    /// Flag indicating if the active flip-flop type uses a secondary synchronous input (K or R).
+    /// </summary>
+    private bool _hasSecondarySignal;
+
     #endregion
 
     #region Parsed Signals
+
+    /// <summary>
+    /// Gets the normalized flip-flop type for the loaded level ("JK", "SR", "D", or "T").
+    /// </summary>
+    public string FlipFlopType { get; private set; } = "JK";
 
     /// <summary>
     /// Gets the parsed boolean sequence for the J input signal.
@@ -119,6 +129,26 @@ public class LevelJsonLoader : MonoBehaviour
     /// Gets the parsed boolean sequence for the K input signal.
     /// </summary>
     public bool[] ParsedKSignal { get; private set; }
+
+    /// <summary>
+    /// Gets the parsed boolean sequence for the S (Set) input signal in SR levels.
+    /// </summary>
+    public bool[] ParsedSSignal { get; private set; }
+
+    /// <summary>
+    /// Gets the parsed boolean sequence for the R (Reset) input signal in SR levels.
+    /// </summary>
+    public bool[] ParsedRSignal { get; private set; }
+
+    /// <summary>
+    /// Gets the parsed boolean sequence for the D (Data) input signal in D levels.
+    /// </summary>
+    public bool[] ParsedDSignal { get; private set; }
+
+    /// <summary>
+    /// Gets the parsed boolean sequence for the T (Toggle) input signal in T levels.
+    /// </summary>
+    public bool[] ParsedTSignal { get; private set; }
 
     /// <summary>
     /// Gets the parsed boolean sequence for the asynchronous Preset input signal.
@@ -271,13 +301,19 @@ public class LevelJsonLoader : MonoBehaviour
     }
 
     /// <summary>
-    /// Loads input signal arrays from <see cref="LevelData"/> and invokes <see cref="FlipFlopSimulator.SimulateJK"/> to compute output.
+    /// Loads input signal arrays from <see cref="LevelData"/> and invokes the appropriate <see cref="FlipFlopSimulator"/> method.
     /// </summary>
     /// <param name="data">Loaded level data structure.</param>
     private void LoadSignals(LevelData data)
     {
+        FlipFlopType = NormalizeFlipFlopType(data.FFType);
+
         ParsedJSignal = data.JSignal;
         ParsedKSignal = data.KSignal;
+        ParsedSSignal = data.SSignal;
+        ParsedRSignal = data.RSignal;
+        ParsedDSignal = data.DSignal;
+        ParsedTSignal = data.TSignal;
         ParsedPresetSignal = data.PresetSignal;
         ParsedClearSignal = data.ClearSignal;
 
@@ -288,13 +324,11 @@ public class LevelJsonLoader : MonoBehaviour
 
         try
         {
-            OutputTimeline = FlipFlopSimulator.SimulateJK(
-                ParsedJSignal, ParsedKSignal, ParsedPresetSignal, ParsedClearSignal,
-                clockStep, diagramLen, out outputOpsPerTile, out _, asyncActiveHigh);
+            OutputTimeline = SimulateCurrentFlipFlop(clockStep, diagramLen, out outputOpsPerTile, out _);
         }
         catch (InvalidOperationException ex)
         {
-            Debug.LogError($"LevelJsonLoader: Error simulating flip-flop — {ex.Message}");
+            Debug.LogError($"LevelJsonLoader: Error simulating {FlipFlopType} flip-flop — {ex.Message}");
             OutputTimeline = null;
             outputOpsPerTile = null;
             return;
@@ -303,7 +337,7 @@ public class LevelJsonLoader : MonoBehaviour
         UpdateDebugOutputVectorString();
 
         if (debugLogOutputVector)
-            Debug.Log($"LevelJsonLoader: Output timeline ({OutputTimeline?.Length ?? 0}): {debugOutputVector}");
+            Debug.Log($"LevelJsonLoader: Output timeline ({FlipFlopType}, {OutputTimeline?.Length ?? 0}): {debugOutputVector}");
     }
 
     /// <summary>
@@ -315,6 +349,8 @@ public class LevelJsonLoader : MonoBehaviour
     {
         tilemapRenderer.ClearAllTilemaps();
 
+        ResolveDisplaySignals(out bool[] primarySignal, out bool[] secondarySignal, out string primaryLabel, out string secondaryLabel);
+
         bool hasAsync = ParsedPresetSignal != null || ParsedClearSignal != null;
         int jY = 13;
         int kY = hasAsync ? 11 : 9;
@@ -324,6 +360,7 @@ public class LevelJsonLoader : MonoBehaviour
 
         _hasPreset = ParsedPresetSignal != null;
         _hasClear = ParsedClearSignal != null;
+        _hasSecondarySignal = secondarySignal != null && secondarySignal.Length > 0;
         _cachedPresetY = presetY;
         _cachedClearY = clearY;
 
@@ -351,15 +388,16 @@ public class LevelJsonLoader : MonoBehaviour
         {
             signalLineRenderer.ClearAllSignals();
             signalLineRenderer.RenderSignals(
-                ParsedJSignal, ParsedKSignal, ParsedPresetSignal, ParsedClearSignal,
+                primarySignal, secondarySignal, ParsedPresetSignal, ParsedClearSignal,
                 clockPattern,
                 jColor, kColor, presetColor, clearColor, clockColor,
-                startX, asyncIsHigh, risingEdge);
+                startX, asyncIsHigh, risingEdge,
+                primaryLabel, secondaryLabel);
         }
         else
         {
-            tilemapRenderer.RenderDiagram(ParsedJSignal, jY, jColor);
-            tilemapRenderer.RenderDiagram(ParsedKSignal, kY, kColor);
+            if (primarySignal != null) tilemapRenderer.RenderDiagram(primarySignal, jY, jColor);
+            if (_hasSecondarySignal) tilemapRenderer.RenderDiagram(secondarySignal, kY, kColor);
             if (ParsedPresetSignal != null) tilemapRenderer.RenderDiagram(ParsedPresetSignal, presetY, presetColor);
             if (ParsedClearSignal != null) tilemapRenderer.RenderDiagram(ParsedClearSignal, clearY, clearColor);
             tilemapRenderer.RenderClock(clockPattern, clockY, clockColor);
@@ -385,7 +423,10 @@ public class LevelJsonLoader : MonoBehaviour
                     ParsedPresetSignal != null,
                     ParsedClearSignal != null,
                     asyncIsHigh,
-                    risingEdge
+                    risingEdge,
+                    _hasSecondarySignal,
+                    primaryLabel,
+                    secondaryLabel
                 );
             }
         }
@@ -418,7 +459,10 @@ public class LevelJsonLoader : MonoBehaviour
         if (tilemapRenderer == null || _cachedLevelLength <= 0) return;
 
         ColorRow(inputTilemap, _cachedLevelLength, _cachedJ_Y, startX, jColor);
-        ColorRow(inputTilemap, _cachedLevelLength, _cachedK_Y, startX, kColor);
+        if (_hasSecondarySignal)
+        {
+            ColorRow(inputTilemap, _cachedLevelLength, _cachedK_Y, startX, kColor);
+        }
         ColorRow(clockTilemap, _cachedLevelLength, _cachedClock_Y, startX, clkColor);
 
         if (_hasPreset)
@@ -457,7 +501,7 @@ public class LevelJsonLoader : MonoBehaviour
 
     /// <summary>
     /// Computes and returns output state transition events based on parsed signals.
-    /// Invokes <see cref="FlipFlopSimulator.SimulateJK"/> and converts output events for <see cref="PathVerifier"/>.
+    /// Dispatches to the active flip-flop simulator in <see cref="FlipFlopSimulator"/> and converts output events for <see cref="PathVerifier"/>.
     /// </summary>
     /// <returns>List of signal transition events for path verification.</returns>
     public List<PathVerifier.SignalEvent> ComputeOutputEventsFromParsedSignals()
@@ -466,9 +510,7 @@ public class LevelJsonLoader : MonoBehaviour
         if (diagramLen <= 0) return null;
 
         GetClockSamplingParameters(out int step, out _);
-        FlipFlopSimulator.SimulateJK(
-            ParsedJSignal, ParsedKSignal, ParsedPresetSignal, ParsedClearSignal,
-            step, diagramLen, out _, out var events, asyncActiveHigh);
+        SimulateCurrentFlipFlop(step, diagramLen, out _, out var events);
 
         var pathEvents = new List<PathVerifier.SignalEvent>();
         if (events != null)
@@ -481,6 +523,93 @@ public class LevelJsonLoader : MonoBehaviour
     #endregion
 
     #region Helpers & Validations
+
+    /// <summary>
+    /// Normalizes the raw flip-flop type string from JSON into one of "JK", "SR", "D", or "T".
+    /// </summary>
+    /// <param name="rawType">Raw flip-flop type string from <see cref="LevelData.FFType"/>.</param>
+    /// <returns>Normalized uppercase flip-flop type identifier.</returns>
+    private static string NormalizeFlipFlopType(string rawType)
+    {
+        if (string.IsNullOrWhiteSpace(rawType)) return "JK";
+
+        switch (rawType.Trim().ToUpperInvariant())
+        {
+            case "SR": return "SR";
+            case "D": return "D";
+            case "T": return "T";
+            default: return "JK";
+        }
+    }
+
+    /// <summary>
+    /// Dispatches flip-flop timeline simulation to <see cref="FlipFlopSimulator"/> based on <see cref="FlipFlopType"/>.
+    /// </summary>
+    /// <param name="clockStep">Clock step interval in tiles.</param>
+    /// <param name="diagramLen">Total logical length of the diagram.</param>
+    /// <param name="ops">Output array containing operation tokens per step.</param>
+    /// <param name="events">Output list of state transition events.</param>
+    /// <returns>Computed output Q timeline array.</returns>
+    private bool[] SimulateCurrentFlipFlop(int clockStep, int diagramLen, out string[] ops, out List<FlipFlopSimulator.SignalEvent> events)
+    {
+        switch (FlipFlopType)
+        {
+            case "SR":
+                return FlipFlopSimulator.SimulateSR(
+                    ParsedSSignal, ParsedRSignal, clockStep, diagramLen,
+                    out ops, out events, true, ParsedPresetSignal, ParsedClearSignal, asyncActiveHigh);
+            case "D":
+                return FlipFlopSimulator.SimulateD(
+                    ParsedDSignal, ParsedPresetSignal, ParsedClearSignal,
+                    clockStep, diagramLen, out ops, out events, asyncActiveHigh);
+            case "T":
+                return FlipFlopSimulator.SimulateT(
+                    ParsedTSignal, ParsedPresetSignal, ParsedClearSignal,
+                    clockStep, diagramLen, out ops, out events, asyncActiveHigh);
+            default:
+                return FlipFlopSimulator.SimulateJK(
+                    ParsedJSignal, ParsedKSignal, ParsedPresetSignal, ParsedClearSignal,
+                    clockStep, diagramLen, out ops, out events, asyncActiveHigh);
+        }
+    }
+
+    /// <summary>
+    /// Resolves the primary/secondary input signal arrays and display labels for the active <see cref="FlipFlopType"/>.
+    /// </summary>
+    /// <param name="primarySignal">Primary input signal array (J, S, D, or T).</param>
+    /// <param name="secondarySignal">Optional secondary input signal array (K or R; null for D and T).</param>
+    /// <param name="primaryLabel">Display label for the primary input channel.</param>
+    /// <param name="secondaryLabel">Display label for the secondary input channel.</param>
+    public void ResolveDisplaySignals(out bool[] primarySignal, out bool[] secondarySignal, out string primaryLabel, out string secondaryLabel)
+    {
+        switch (FlipFlopType)
+        {
+            case "SR":
+                primarySignal = ParsedSSignal;
+                secondarySignal = ParsedRSignal;
+                primaryLabel = "S";
+                secondaryLabel = "R";
+                break;
+            case "D":
+                primarySignal = ParsedDSignal;
+                secondarySignal = null;
+                primaryLabel = "D";
+                secondaryLabel = null;
+                break;
+            case "T":
+                primarySignal = ParsedTSignal;
+                secondarySignal = null;
+                primaryLabel = "T";
+                secondaryLabel = null;
+                break;
+            default:
+                primarySignal = ParsedJSignal;
+                secondarySignal = ParsedKSignal;
+                primaryLabel = "J";
+                secondaryLabel = "K";
+                break;
+        }
+    }
 
     /// <summary>
     /// Gets clock step and sampling offset parameters based on <see cref="LevelManager.Instance"/>.
@@ -504,7 +633,11 @@ public class LevelJsonLoader : MonoBehaviour
             : 0;
         return len > 0
             ? len
-            : FlipFlopSimulator.MaxLen(ParsedJSignal, ParsedKSignal, ParsedPresetSignal, ParsedClearSignal);
+            : FlipFlopSimulator.MaxLen(
+                ParsedJSignal, ParsedKSignal,
+                ParsedSSignal, ParsedRSignal,
+                ParsedDSignal, ParsedTSignal,
+                ParsedPresetSignal, ParsedClearSignal);
     }
 
     /// <summary>
@@ -601,12 +734,10 @@ public class LevelJsonLoader : MonoBehaviour
         if (OutputTimeline == null)
         {
             GetClockSamplingParameters(out int clockStep, out _);
-            OutputTimeline = FlipFlopSimulator.SimulateJK(
-                ParsedJSignal, ParsedKSignal, ParsedPresetSignal, ParsedClearSignal,
-                clockStep, GetDiagramLength(), out outputOpsPerTile, out _, asyncActiveHigh);
+            OutputTimeline = SimulateCurrentFlipFlop(clockStep, GetDiagramLength(), out outputOpsPerTile, out _);
             UpdateDebugOutputVectorString();
         }
-        Debug.Log($"LevelJsonLoader: Output timeline ({OutputTimeline?.Length ?? 0}): {debugOutputVector}");
+        Debug.Log($"LevelJsonLoader: Output timeline ({FlipFlopType}, {OutputTimeline?.Length ?? 0}): {debugOutputVector}");
     }
 
     /// <summary>
@@ -618,9 +749,7 @@ public class LevelJsonLoader : MonoBehaviour
         if (outputOpsPerTile == null)
         {
             GetClockSamplingParameters(out int clockStep, out _);
-            OutputTimeline = FlipFlopSimulator.SimulateJK(
-                ParsedJSignal, ParsedKSignal, ParsedPresetSignal, ParsedClearSignal,
-                clockStep, GetDiagramLength(), out outputOpsPerTile, out _, asyncActiveHigh);
+            OutputTimeline = SimulateCurrentFlipFlop(clockStep, GetDiagramLength(), out outputOpsPerTile, out _);
         }
         var sb = new StringBuilder(outputOpsPerTile.Length * 6);
         for (int i = 0; i < outputOpsPerTile.Length; i++)

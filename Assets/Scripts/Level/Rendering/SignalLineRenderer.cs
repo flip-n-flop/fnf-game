@@ -288,7 +288,9 @@ public class SignalLineRenderer : MonoBehaviour
         Color clockColor,
         float baseXOffset = 0f,
         bool isAsyncActiveHigh = true,
-        bool isClockRisingEdge = true)
+        bool isClockRisingEdge = true,
+        string primaryLabelText = "J",
+        string secondaryLabelText = "K")
     {
         UpdateLabelsContainerPosition();
 
@@ -376,7 +378,8 @@ public class SignalLineRenderer : MonoBehaviour
         if (hasK)
         {
             RenderChannel("K_Line", kSignal, computedKY, INPUT_X_OFFSET, baseXOffset, kColor, kLabel != null ? kLabel.transform : transform);
-            kLabel?.Configure("K", kColor, false, GetChannelCenterY(computedKY), labelScale);
+            string resolvedSecondaryText = string.IsNullOrEmpty(secondaryLabelText) ? "K" : secondaryLabelText;
+            kLabel?.Configure(resolvedSecondaryText, kColor, false, GetChannelCenterY(computedKY), labelScale);
         }
         else
         {
@@ -387,8 +390,8 @@ public class SignalLineRenderer : MonoBehaviour
         if (hasJ)
         {
             RenderChannel("J_Line", jSignal, computedJY, INPUT_X_OFFSET, baseXOffset, jColor, jLabel != null ? jLabel.transform : transform);
-            string mainText = hasK ? "J" : "D";
-            jLabel?.Configure(mainText, jColor, false, GetChannelCenterY(computedJY), labelScale);
+            string resolvedPrimaryText = string.IsNullOrEmpty(primaryLabelText) ? (hasK ? "J" : "D") : primaryLabelText;
+            jLabel?.Configure(resolvedPrimaryText, jColor, false, GetChannelCenterY(computedJY), labelScale);
         }
         else
         {

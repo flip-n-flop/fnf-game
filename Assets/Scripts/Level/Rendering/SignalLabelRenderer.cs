@@ -136,7 +136,8 @@ public class SignalLabelRenderer : MonoBehaviour
     /// <param name="isAsyncActiveHigh">True if asynchronous signals are active high; false if active low (overlined).</param>
     /// <param name="isClockActiveHigh">True if clock active edge is rising; false if falling (overlined).</param>
     public void GenerateLabels(int jY, int kY, int presetY, int clearY, int clockY, bool hasPreset, bool hasClear,
-                               bool isAsyncActiveHigh = true, bool isClockActiveHigh = true)
+                               bool isAsyncActiveHigh = true, bool isClockActiveHigh = true,
+                               bool hasK = true, string mainLabelText = "J", string secondaryLabelText = "K")
     {
         float jWorld = TileToWorldY(jY);
         float kWorld = TileToWorldY(kY);
@@ -145,7 +146,8 @@ public class SignalLabelRenderer : MonoBehaviour
         float clkWorld = TileToWorldY(clockY);
 
         GenerateLabels(jWorld, kWorld, preWorld, clrWorld, clkWorld,
-            hasPreset, hasClear, isAsyncActiveHigh, isClockActiveHigh);
+            hasPreset, hasClear, isAsyncActiveHigh, isClockActiveHigh,
+            hasK, mainLabelText, secondaryLabelText);
     }
 
     /// <summary>
@@ -161,10 +163,13 @@ public class SignalLabelRenderer : MonoBehaviour
     /// <param name="hasClear">Whether Clear signal line exists in current level.</param>
     /// <param name="isAsyncActiveHigh">True if asynchronous signals are active high; false if active low (overlined).</param>
     /// <param name="isClockActiveHigh">True if clock active edge is rising; false if falling (overlined).</param>
+    /// <param name="hasK">Whether the secondary input label (K/R) is visible.</param>
+    /// <param name="mainLabelText">Text for the primary input label (J, S, D, or T).</param>
+    /// <param name="secondaryLabelText">Text for the secondary input label (K or R).</param>
     public void GenerateLabels(float jWorldY, float kWorldY, float presetWorldY, float clearWorldY, float clockWorldY,
                                bool hasPreset, bool hasClear,
                                bool isAsyncActiveHigh = true, bool isClockActiveHigh = true,
-                               bool hasK = true, string mainLabelText = "J")
+                               bool hasK = true, string mainLabelText = "J", string secondaryLabelText = "K")
     {
         curJY = jWorldY;
         curKY = kWorldY;
@@ -192,7 +197,7 @@ public class SignalLabelRenderer : MonoBehaviour
         SetSprite(clockIcon, clockLabelSprite);
 
         if (jText != null) jText.text = string.IsNullOrEmpty(mainLabelText) ? "J" : mainLabelText;
-        if (kText != null) kText.text = "K";
+        if (kText != null) kText.text = string.IsNullOrEmpty(secondaryLabelText) ? "K" : secondaryLabelText;
         if (presetText != null) presetText.text = "PRE";
         if (clearText != null) clearText.text = "CLR";
         if (clockText != null) clockText.text = "CLK";

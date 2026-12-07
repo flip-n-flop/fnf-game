@@ -1,0 +1,27 @@
+﻿{
+    "levelName": "t_falling_async",
+    "levelDescription": "Fase de teste para Flip-Flop T (borda de descida) com Preset e Clear assincronos ativos em nivel baixo",
+    "levelID": "9003002",
+    "levelOrder": 106,
+    "ffType": "T",
+    "clockCicles": 6,
+    "activeClockEdge": "falling",
+    "tSignal": "001111 100000 001111 100000 001111 100000 000000",
+    "presetSignal": "111111 111111 111111 110011 111111 111111 111111",
+    "clearSignal": "111111 110011 111111 111111 111111 111111 111111",
+    "asyncActive": "low",
+    "ceiling": "111111 111111 111111 110011 111111 111111 111111",
+    "floor": "111111 110011 111111 111111 111111 111111 111111",
+    "obstacles": [
+        {
+            "obstacleName": "Mace",
+            "startX": 30,
+            "startY": 3,
+            "speed": 2,
+            "horizontalDistance": 0,
+            "verticalDistance": 0,
+            "starterCorner": "bottom-left",
+            "clockwise": true
+        }
+    ]
+}

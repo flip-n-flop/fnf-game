@@ -1,0 +1,14 @@
+﻿{
+    "levelName": "sr_rising_basic",
+    "levelDescription": "Fase de teste basica para Flip-Flop SR (borda de subida): Set, Hold e Reset sem estado invalido",
+    "levelID": "9001001",
+    "levelOrder": 101,
+    "ffType": "SR",
+    "clockCicles": 6,
+    "activeClockEdge": "rising",
+    "sSignal": "000111 110000 000000 001100 000111 100000 000000",
+    "rSignal": "000000 000100 001111 100000 000000 001111 110000",
+    "ceiling": "111111 111111 111111 111111 111111 111111 111111",
+    "floor": "111111 111111 111111 111111 111111 111111 111111",
+    "obstacles": []
+}
