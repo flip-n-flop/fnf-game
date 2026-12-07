@@ -94,23 +94,25 @@ public class PathVerifier : MonoBehaviour
     #region Unity Lifecycle
 
     /// <summary>
-    /// Instantiates the reference generator and path checker, generating initial reference corners.
+    /// Instantiates the reference generator and path checker.
+    /// Corner generation is deferred to <see cref="Start"/> so <see cref="LevelJsonLoader.Awake"/> always completes first.
     /// Interacts with <see cref="GabaritoGenerator"/> and <see cref="PathChecker"/>.
     /// </summary>
     private void Awake()
     {
         gabaritoGenerator = new GabaritoGenerator(lowY, highY);
-        gabaritoGenerator.Generate();
-        correctCorners = gabaritoGenerator.CorrectCorners;
-
         pathChecker = new PathChecker(cornerTolerance, enableDebugLogs);
     }
 
     /// <summary>
-    /// Subscribes to color changes from <see cref="SignalColorManager"/> and caches the LineRenderer component on <see cref="SignalPath"/>.
+    /// Generates reference corners after level loading, subscribes to color changes from <see cref="SignalColorManager"/>,
+    /// and caches the LineRenderer component on <see cref="SignalPath"/>.
     /// </summary>
     private void Start()
     {
+        gabaritoGenerator.Generate();
+        correctCorners = gabaritoGenerator.CorrectCorners;
+
         if (signalPath != null)
             signalLineRenderer = signalPath.GetComponent<LineRenderer>();
 
@@ -160,7 +162,22 @@ public class PathVerifier : MonoBehaviour
     /// </summary>
     private void OnDrawGizmos()
     {
+        Camera currentCam = Camera.current;
+        if (currentCam != null && currentCam.cullingMask == 0) return;
         if (correctCorners == null || correctCorners.Count < 2) return;
+
+        Matrix4x4 previousMatrix = Gizmos.matrix;
+        if (currentCam != null && currentCam.cameraType == CameraType.Game)
+        {
+            Rect r = currentCam.rect;
+            if (Mathf.Abs(r.width - 1f) > 0.001f || Mathf.Abs(r.height - 1f) > 0.001f)
+            {
+                Vector3 camCenter = new Vector3(currentCam.transform.position.x, currentCam.transform.position.y, 0f);
+                Gizmos.matrix = Matrix4x4.Translate(camCenter)
+                              * Matrix4x4.Scale(new Vector3(r.width, r.height, 1f))
+                              * Matrix4x4.Translate(-camCenter);
+            }
+        }
 
         Gizmos.color = Color.cyan;
         for (int i = 0; i < correctCorners.Count - 1; i++)
@@ -180,6 +197,8 @@ public class PathVerifier : MonoBehaviour
                 Gizmos.DrawSphere(corner, 0.3f);
             }
         }
+
+        Gizmos.matrix = previousMatrix;
     }
 
     #endregion

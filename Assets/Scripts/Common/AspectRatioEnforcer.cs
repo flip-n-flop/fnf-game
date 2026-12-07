@@ -144,6 +144,12 @@ public class AspectRatioEnforcer : MonoBehaviour
 
     private void ApplyToAllCameras()
     {
+        bool needsBackdrop = !RectApproximately(CurrentViewportRect, new Rect(0f, 0f, 1f, 1f));
+        if (backdropCamera != null && backdropCamera.enabled != needsBackdrop)
+        {
+            backdropCamera.enabled = needsBackdrop;
+        }
+
         Camera[] cameras = FindObjectsByType<Camera>(FindObjectsInactive.Include);
         for (int i = 0; i < cameras.Length; i++)
         {

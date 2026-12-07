@@ -343,8 +343,26 @@ public class ClockLineHint : MonoBehaviour
     /// </summary>
     private void OnDrawGizmos()
     {
+        Camera currentCam = Camera.current;
+        if (currentCam != null && currentCam.cullingMask == 0) return;
+
+        Matrix4x4 previousMatrix = Gizmos.matrix;
+        if (currentCam != null && currentCam.cameraType == CameraType.Game)
+        {
+            Rect r = currentCam.rect;
+            if (Mathf.Abs(r.width - 1f) > 0.001f || Mathf.Abs(r.height - 1f) > 0.001f)
+            {
+                Vector3 camCenter = new Vector3(currentCam.transform.position.x, currentCam.transform.position.y, 0f);
+                Gizmos.matrix = Matrix4x4.Translate(camCenter)
+                              * Matrix4x4.Scale(new Vector3(r.width, r.height, 1f))
+                              * Matrix4x4.Translate(-camCenter);
+            }
+        }
+
         DrawClockLineGizmos();
         DrawAsyncHintGizmos();
+
+        Gizmos.matrix = previousMatrix;
     }
 
     /// <summary>
