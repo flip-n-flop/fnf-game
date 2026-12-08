@@ -100,6 +100,11 @@ public class GameMenuManager : MonoBehaviour
     private readonly List<VisualElement> submenus = new();
 
     /// <summary>
+    /// Stores the previous time scale before pausing, to restore it when resuming.
+    /// </summary>
+    private float previousTimeScale = 1f;
+
+    /// <summary>
     /// Indicates whether the pause menu overlay is currently visible and active.
     /// </summary>
     public bool IsMenuOpen =>
@@ -303,6 +308,7 @@ public class GameMenuManager : MonoBehaviour
     /// </summary>
     public void OpenMenu()
     {
+        previousTimeScale = Time.timeScale;
         Time.timeScale = 0f;
 
         DisablePlayerInput();
@@ -339,7 +345,7 @@ public class GameMenuManager : MonoBehaviour
     /// </summary>
     public void ContinueGame()
     {
-        Time.timeScale = 1f;
+        Time.timeScale = previousTimeScale;
 
         EnablePlayerInput();
 

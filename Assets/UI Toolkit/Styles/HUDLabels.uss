@@ -42,7 +42,7 @@
     height: 37px;
     left: -12px;
     top: 14px;
-    background-image: url("project://database/Assets/Arts/InGameUI/Timer/Old.png?fileID=4214149858688995037&guid=b246c17d2d0c3e046a894cd50dd0dc82&type=3#Clock_0");
+    background-image: url("project://database/Assets/Arts/InGameUI/Timer/Clock.png?fileID=4214149858688995037&guid=b246c17d2d0c3e046a894cd50dd0dc82&type=3#Clock_0");
     -unity-background-scale-mode: scale-to-fit;
 }
 

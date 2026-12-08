@@ -16,6 +16,7 @@ public class DialogueManager : MonoBehaviour
 
     private VisualElement dialogueRoot;
     private Label characterName;
+    private Label characterNameShadow;
     private Label dialogueText;
 
     private DialogueData dialogoAtual;
@@ -34,6 +35,7 @@ public class DialogueManager : MonoBehaviour
 
         dialogueRoot = root.Q<VisualElement>("DialogueRoot");
         characterName = root.Q<Label>("CharacterName");
+        characterNameShadow = root.Q<Label>("CharacterNameShadow");
         dialogueText = root.Q<Label>("DialogueText");
 
         dialogueRoot.style.display = DisplayStyle.None;
@@ -69,12 +71,18 @@ public class DialogueManager : MonoBehaviour
 
         if (characterName != null)
         {
-            string nome = fala.personagem.ToUpperInvariant();
+            string nome = fala.personagem;
 
             if (nome.StartsWith("???"))
                 nome = "???";
 
-            characterName.text = nome.ToUpperInvariant();
+            nome = nome.ToUpperInvariant();
+
+            if (characterName != null)
+                characterName.text = nome;
+
+            if (characterNameShadow != null)
+                characterNameShadow.text = nome;
         }
 
         if (falaLocalizada != null)

@@ -17,10 +17,10 @@
         <ui:VisualElement class="hud-title-wrapper">
             <ui:VisualElement name="TitleContainer" class="hud-title-container">
                 <ui:VisualElement name="TitleTextWrapper" class="hud-title-text-wrapper">
-                    <ui:Label text="&lt;cspace=-0.06em&gt;POR ÁGUA ABAIXO&lt;/cspace&gt;" name="TitleTextShadow" class="hud-title-text hud-title-text-shadow" picking-mode="Ignore"/>
-                    <ui:Label text="&lt;cspace=-0.06em&gt;POR ÁGUA ABAIXO&lt;/cspace&gt;" name="TitleText" class="hud-title-text" picking-mode="Ignore"/>
+                    <ui:Label text="&lt;cspace=-0.06em&gt;POR ÁGUA ABAIXO&lt;/cspace&gt;" name="TitleTextShadow" picking-mode="Ignore" class="hud-title-text hud-title-text-shadow"/>
+                    <ui:Label text="&lt;cspace=-0.06em&gt;POR ÁGUA ABAIXO&lt;/cspace&gt;" name="TitleText" picking-mode="Ignore" class="hud-title-text"/>
                 </ui:VisualElement>
-                <ui:Label text="&lt;cspace=-0.04em&gt;DUTOS SUBTERRÂNEOS - FLIP FLOP JK&lt;/cspace&gt;" name="SubtitleText" class="hud-subtitle-text" picking-mode="Ignore"/>
+                <ui:Label text="&lt;cspace=-0.04em&gt;DUTOS SUBTERRÂNEOS - FLIP FLOP JK&lt;/cspace&gt;" name="SubtitleText" picking-mode="Ignore" class="hud-subtitle-text"/>
             </ui:VisualElement>
         </ui:VisualElement>
         <ui:VisualElement name="J_Label" class="signal-label">
@@ -68,8 +68,11 @@
             <ui:VisualElement name="BubblesEffect" style="flex-grow: 1; background-image: url(&quot;project://database/Assets/Arts/InGameUI/bolinhas_pretas.png?fileID=2800000&amp;guid=029c5b41e32b7e04d9f38dc17bb8dbd7&amp;type=3#bolinhas_pretas&quot;); opacity: 0.15; display: flex;"/>
             <ui:VisualElement name="SpeechBubbleArea" style="flex-grow: 1; position: absolute; top: 0%; left: 0%; width: 100%; height: 100%; justify-content: center; align-self: auto; align-content: auto; align-items: center; opacity: 1; letter-spacing: 0; word-spacing: 0; display: flex;">
                 <ui:VisualElement name="SpeechBubble" style="flex-grow: 1; background-image: url(&quot;project://database/Assets/Arts/InGameUI/Bal%C3%B5es/SpeechBox01.png?fileID=2800000&amp;guid=c735c210d100a994d969d5cf059746e8&amp;type=3#SpeechBox01&quot;); position: relative; top: 30%; left: auto; width: 53%; height: 53%; aspect-ratio: auto; -unity-background-scale-mode: scale-to-fit; align-items: center; justify-content: center; -unity-background-image-tint-color: rgb(247, 220, 30); align-self: auto; right: auto; bottom: auto; align-content: flex-start; background-position-y: center; flex-direction: column; flex-wrap: nowrap; opacity: 1;">
-                    <ui:Label text="DR. LUCIANO" name="CharacterName" class="hud-title-text" style="position: absolute; left: 8%; top: 35.5%; rotate: -3deg; letter-spacing: -8px; word-spacing: -5px;"/>
-                    <ui:Label text="Chamem a segurança! O experimento #484514 escapou!" name="DialogueText" style="-unity-font-definition: url(&quot;project://database/Assets/TextMesh%20Pro/Fonts/FS_Industrie/FS%20Industrie%20Standard/FS%20Industrie%20Bold%20SDF.asset?fileID=11400000&amp;guid=90a29c02633dc1a4d9acc6d4c110c9d1&amp;type=2#FS Industrie Bold SDF&quot;); -unity-text-align: middle-left; width: 80%; max-width: none; font-size: 29px; -unity-paragraph-spacing: 50px; padding-left: 14px; letter-spacing: 1px; padding-top: 8px; word-spacing: -2px; -unity-text-outline-width: 0; padding-right: 14px; padding-bottom: 8px; top: 0.4%;"/>
+                    <ui:VisualElement name="CharacterNameWrapper" style="flex-grow: 1; position: absolute; top: 35.5%; left: 8%;">
+                        <ui:Label text="DR. LUCIANO" name="CharacterNameShadow" picking-mode="Ignore" class="hud-title-text hud-title-text-shadow" style="position: absolute; rotate: -3deg; top: 3px; letter-spacing: -8px; word-spacing: -5px; display: flex;"/>
+                        <ui:Label text="DR. LUCIANO" name="CharacterName" class="hud-title-text" style="position: relative; left: 0%; top: 0%; rotate: -3deg; letter-spacing: -8px; word-spacing: -5px; display: flex; opacity: 1;"/>
+                    </ui:VisualElement>
+                    <ui:Label text="Chamem a segurança! O experimento #484514 escapou!" name="DialogueText" style="-unity-font-definition: url(&quot;project://database/Assets/TextMesh%20Pro/Fonts/FS_Industrie/FS%20Industrie%20Standard/FS%20Industrie%20Bold%20SDF.asset?fileID=11400000&amp;guid=90a29c02633dc1a4d9acc6d4c110c9d1&amp;type=2#FS Industrie Bold SDF&quot;); -unity-text-align: middle-left; width: 80%; max-width: none; font-size: 29px; -unity-paragraph-spacing: 50px; padding-left: 14px; letter-spacing: 1px; padding-top: 8px; word-spacing: -2px; -unity-text-outline-width: 0; padding-right: 14px; padding-bottom: 8px; top: 0.4%; -unity-text-generator: standard;"/>
                 </ui:VisualElement>
             </ui:VisualElement>
         </ui:VisualElement>
