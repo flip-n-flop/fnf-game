@@ -48,6 +48,12 @@ public class RebindManager : MonoBehaviour
     #region Constants & Fields
 
     /// <summary>
+    /// Gets whether any <see cref="RebindManager"/> is currently listening for a key/button press.
+    /// Used by menu managers to avoid triggering Back/Tab shortcuts while rebinding.
+    /// </summary>
+    public static bool IsAnyRebindActive { get; private set; }
+
+    /// <summary>
     /// <see cref="PlayerPrefs"/> key used to save JSON serialized input binding overrides.
     /// </summary>
     private const string SaveKey = "ControlBindingsSaved";
@@ -228,7 +234,7 @@ public class RebindManager : MonoBehaviour
         row.style.flexDirection = FlexDirection.Row;
         row.style.justifyContent = Justify.Center;
         row.style.alignItems = Align.Center;
-        row.style.marginBottom = 10;
+        row.style.marginBottom = 8;
         row.style.width = Length.Percent(100);
 
         Label label = new();
@@ -249,8 +255,8 @@ public class RebindManager : MonoBehaviour
 
         Button button = new();
         button.AddToClassList("menu-button");
-        button.style.width = 200;
-        button.style.height = 44;
+        button.style.width = 220;
+        button.style.height = 42;
         button.style.marginBottom = 0;
 
         UpdateButtonText(button, setup, GetActiveDevice());
@@ -378,6 +384,7 @@ public class RebindManager : MonoBehaviour
 
         if (InputDeviceTracker.Instance != null)
             InputDeviceTracker.Instance.IsSwitchingLocked = true;
+        IsAnyRebindActive = true;
 
         action.Disable();
 
@@ -430,6 +437,7 @@ public class RebindManager : MonoBehaviour
 
         if (InputDeviceTracker.Instance != null)
             InputDeviceTracker.Instance.IsSwitchingLocked = false;
+        IsAnyRebindActive = false;
 
         InputAction action = setup.inputAction.action;
         if (action == null) return;
@@ -516,6 +524,7 @@ public class RebindManager : MonoBehaviour
 
         if (InputDeviceTracker.Instance != null)
             InputDeviceTracker.Instance.IsSwitchingLocked = false;
+        IsAnyRebindActive = false;
 
         setup.inputAction.action?.Enable();
         UpdateButtonText(button, setup, targetDevice);
@@ -535,6 +544,7 @@ public class RebindManager : MonoBehaviour
 
         if (InputDeviceTracker.Instance != null)
             InputDeviceTracker.Instance.IsSwitchingLocked = false;
+        IsAnyRebindActive = false;
     }
 
     /// <summary>

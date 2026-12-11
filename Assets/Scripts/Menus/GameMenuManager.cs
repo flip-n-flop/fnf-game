@@ -35,6 +35,11 @@ public class GameMenuManager : MonoBehaviour
     private UIDocument uiDocument;
 
     /// <summary>
+    /// Cached reference to the ConfigManager component on the same UI document.
+    /// </summary>
+    private ConfigManager configManager;
+
+    /// <summary>
     /// Root overlay container for the game menu.
     /// </summary>
     private VisualElement gameMenuOverlay;
@@ -117,6 +122,7 @@ public class GameMenuManager : MonoBehaviour
     private void Awake()
     {
         uiDocument = GetComponent<UIDocument>();
+        configManager = GetComponent<ConfigManager>();
     }
 
     /// <summary>
@@ -139,6 +145,26 @@ public class GameMenuManager : MonoBehaviour
     private void OnDisable()
     {
         UnregisterCallbacks();
+    }
+
+    /// <summary>
+    /// Listens for gamepad B (buttonEast) while the pause menu is open to step back or resume gameplay.
+    /// </summary>
+    private void Update()
+    {
+        if (!IsMenuOpen) return;
+        if (RebindManager.IsAnyRebindActive) return;
+
+        if (Gamepad.current != null && Gamepad.current.buttonEast.wasPressedThisFrame)
+        {
+            if (configManager != null && configManager.TryCloseRgbOverlay())
+                return;
+
+            if (activeSubmenu != null)
+                CloseActiveSubmenu();
+            else
+                ContinueGame();
+        }
     }
 
     #endregion
@@ -180,16 +206,25 @@ public class GameMenuManager : MonoBehaviour
             gameMenuOverlay.style.display = DisplayStyle.None;
 
         if (panelMain != null)
+        {
             panelMain.RemoveFromClassList("hidden");
+            panelMain.style.display = DisplayStyle.Flex;
+        }
 
         foreach (VisualElement submenu in submenus)
         {
             if (submenu != null)
+            {
                 submenu.AddToClassList("hidden");
+                submenu.style.display = DisplayStyle.None;
+            }
         }
 
         if (backButton != null)
+        {
             backButton.AddToClassList("hidden");
+            backButton.style.display = DisplayStyle.None;
+        }
 
         activeSubmenu = null;
     }
@@ -217,7 +252,10 @@ public class GameMenuManager : MonoBehaviour
             howToPlayButton.clicked += OpenHowToPlay;
 
         if (backButton != null)
+        {
             backButton.clicked += CloseActiveSubmenu;
+            backButton.RegisterCallback<NavigationMoveEvent>(OnBackButtonNavigationMove);
+        }
 
         if (optionsButton != null)
             optionsButton.clicked += OpenOptions;
@@ -250,7 +288,10 @@ public class GameMenuManager : MonoBehaviour
             howToPlayButton.clicked -= OpenHowToPlay;
 
         if (backButton != null)
+        {
             backButton.clicked -= CloseActiveSubmenu;
+            backButton.UnregisterCallback<NavigationMoveEvent>(OnBackButtonNavigationMove);
+        }
 
         if (optionsButton != null)
             optionsButton.clicked -= OpenOptions;
@@ -272,6 +313,11 @@ public class GameMenuManager : MonoBehaviour
     /// <param name="context">The input action execution context.</param>
     private void OnPausePerformed(InputAction.CallbackContext context)
     {
+        if (RebindManager.IsAnyRebindActive) return;
+
+        if (IsMenuOpen && configManager != null && configManager.TryCloseRgbOverlay())
+            return;
+
         HandlePauseNavigation();
     }
 
@@ -317,16 +363,25 @@ public class GameMenuManager : MonoBehaviour
             gameMenuOverlay.style.display = DisplayStyle.Flex;
 
         if (panelMain != null)
+        {
             panelMain.RemoveFromClassList("hidden");
+            panelMain.style.display = DisplayStyle.Flex;
+        }
 
         foreach (VisualElement submenu in submenus)
         {
             if (submenu != null)
+            {
                 submenu.AddToClassList("hidden");
+                submenu.style.display = DisplayStyle.None;
+            }
         }
 
         if (backButton != null)
+        {
             backButton.AddToClassList("hidden");
+            backButton.style.display = DisplayStyle.None;
+        }
 
         activeSubmenu = null;
 
@@ -430,19 +485,31 @@ public class GameMenuManager : MonoBehaviour
         }
 
         if (panelMain != null)
+        {
             panelMain.AddToClassList("hidden");
+            panelMain.style.display = DisplayStyle.None;
+        }
 
         foreach (VisualElement item in submenus)
         {
             if (item != null)
+            {
                 item.AddToClassList("hidden");
+                item.style.display = DisplayStyle.None;
+            }
         }
 
         submenu.RemoveFromClassList("hidden");
+        submenu.style.display = DisplayStyle.Flex;
         activeSubmenu = submenu;
 
         if (backButton != null)
+        {
             backButton.RemoveFromClassList("hidden");
+            backButton.style.display = DisplayStyle.Flex;
+        }
+
+        FocusActiveSubmenu();
     }
 
     /// <summary>
@@ -458,18 +525,88 @@ public class GameMenuManager : MonoBehaviour
         }
 
         submenu.AddToClassList("hidden");
+        submenu.style.display = DisplayStyle.None;
         activeSubmenu = null;
 
         if (backButton != null)
+        {
             backButton.AddToClassList("hidden");
+            backButton.style.display = DisplayStyle.None;
+        }
 
         if (panelMain != null)
+        {
             panelMain.RemoveFromClassList("hidden");
+            panelMain.style.display = DisplayStyle.Flex;
+        }
 
         if (submenu == panelOptions && optionsButton != null)
             optionsButton.Focus();
         else if (howToPlayButton != null)
             howToPlayButton.Focus();
+    }
+
+    /// <summary>
+    /// Prevents focus from getting trapped on the bottom-left Back button by jumping back into the active submenu
+    /// when the player navigates Up or Right.
+    /// </summary>
+    private void OnBackButtonNavigationMove(NavigationMoveEvent evt)
+    {
+        if (evt.direction == NavigationMoveEvent.Direction.Up ||
+            evt.direction == NavigationMoveEvent.Direction.Right)
+        {
+            if (FocusActiveSubmenu())
+            {
+                evt.StopPropagation();
+            }
+        }
+    }
+
+    /// <summary>
+    /// Focuses the first visible focusable element inside the currently active submenu.
+    /// </summary>
+    /// <returns>True if an element inside the submenu received focus.</returns>
+    private bool FocusActiveSubmenu()
+    {
+        if (activeSubmenu == null) return false;
+
+        if (activeSubmenu == panelOptions && configManager != null)
+        {
+            configManager.FocusActiveTab();
+            return true;
+        }
+
+        Focusable target = FindFirstFocusable(activeSubmenu);
+        if (target != null)
+        {
+            target.Focus();
+            return true;
+        }
+
+        return false;
+    }
+
+    /// <summary>
+    /// Recursively finds the first visible, enabled, focusable descendant inside a container.
+    /// </summary>
+    private static Focusable FindFirstFocusable(VisualElement container)
+    {
+        if (container == null || container.ClassListContains("hidden") || container.style.display == DisplayStyle.None)
+            return null;
+
+        foreach (VisualElement child in container.Children())
+        {
+            if (child.ClassListContains("hidden") || child.style.display == DisplayStyle.None)
+                continue;
+
+            if (child.focusable && child.enabledInHierarchy && (child is Button || child is Slider || child is DropdownField || child is Toggle))
+                return child;
+
+            Focusable nested = FindFirstFocusable(child);
+            if (nested != null) return nested;
+        }
+
+        return null;
     }
 
     #endregion
