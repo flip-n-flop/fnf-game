@@ -1,0 +1,25 @@
+﻿{
+    "levelName": "sr_falling_obstacles",
+    "levelDescription": "Fase de teste para Flip-Flop SR com borda de descida, pulsos intermediarios e obstaculo",
+    "levelID": "9001002",
+    "levelOrder": 102,
+    "ffType": "SR",
+    "clockCicles": 6,
+    "activeClockEdge": "falling",
+    "sSignal": "001111 100000 011000 000111 111000 000000 000000",
+    "rSignal": "000000 001111 100000 000000 000111 110000 000000",
+    "ceiling": "111111 110011 111111 111111 110011 111111 111111",
+    "floor": "111111 111111 110011 111111 111111 111111 111111",
+    "obstacles": [
+        {
+            "obstacleName": "Mace",
+            "startX": 21,
+            "startY": 3,
+            "speed": 2,
+            "horizontalDistance": 0,
+            "verticalDistance": 0,
+            "starterCorner": "bottom-left",
+            "clockwise": true
+        }
+    ]
+}

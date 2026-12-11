@@ -1,21 +1,27 @@
-name: Version & README updater
+name: Release & Versioning
 
 on:
   push:
     branches:
-      - main 
+      - main
       - develop
   workflow_dispatch:
 
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: false
+
+permissions:
+  contents: write
+
 jobs:
-  release:
-    name: Versioning & Release
+  patch-develop:
+    name: Update Dev Version (Patch)
+    if: >-
+      github.ref == 'refs/heads/develop' &&
+      github.actor != 'github-actions[bot]' &&
+      !contains(github.event.head_commit.message, '[skip ci]')
     runs-on: ubuntu-latest
-    permissions:
-      contents: write
-      issues: write
-      pull-requests: write
-      id-token: write
 
     steps:
       - name: Checkout repository
@@ -23,34 +29,51 @@ jobs:
         with:
           fetch-depth: 0
 
-      - name: Generate Changelog and Version
-        id: changelog
-        uses: TriPSs/conventional-changelog-action@v5
-        with:
-          github-token: ${{ secrets.GITHUB_TOKEN }}
-          skip-version-file: true
+      - name: Compute patch version and update ProjectSettings
+        id: version
+        run: python3 scripts/ci_release.py --mode patch
 
-      # NOVO: atualiza o bundleVersion no ProjectSettings.asset da Unity
-      - name: Update Unity ProjectSettings version
-        if: ${{ steps.changelog.outputs.skipped == 'false' }}
-        run: |
-          sed -i "s/^  bundleVersion: .*/  bundleVersion: ${{ steps.changelog.outputs.version }}/" ProjectSettings/ProjectSettings.asset
-          grep "bundleVersion" ProjectSettings/ProjectSettings.asset
-
-      # NOVO: commita e envia essa alteração de volta
-      - name: Commit Unity version bump
-        if: ${{ steps.changelog.outputs.skipped == 'false' }}
+      - name: Commit Unity bundleVersion update
+        if: ${{ steps.version.outputs.changed == 'true' }}
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "github-actions[bot]@users.noreply.github.com"
-          git add ProjectSettings/ProjectSettings.asset
-          git commit -m "chore: bump Unity bundleVersion to ${{ steps.changelog.outputs.version }} [skip ci]"
+          git add ProjectSettings/ProjectSettings.asset README.md
+          git commit -m "chore(version): bump bundleVersion to ${{ steps.version.outputs.version }} [skip ci]"
           git push
 
+  release-main:
+    name: Minor Release (Main)
+    if: >-
+      github.ref == 'refs/heads/main' &&
+      github.actor != 'github-actions[bot]' &&
+      !contains(github.event.head_commit.message, '[skip ci]')
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Compute minor version, update ProjectSettings and CHANGELOG
+        id: release
+        run: python3 scripts/ci_release.py --mode minor --release-notes-file /tmp/release_notes.md
+
+      - name: Commit release files and create tag
+        if: ${{ steps.release.outputs.changed == 'true' }}
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "github-actions[bot]@users.noreply.github.com"
+          git add ProjectSettings/ProjectSettings.asset CHANGELOG.md README.md
+          git commit -m "chore(release): ${{ steps.release.outputs.tag }} [skip ci]"
+          git tag -a "${{ steps.release.outputs.tag }}" -m "Release ${{ steps.release.outputs.tag }}"
+          git push --follow-tags
+
       - name: Create GitHub Release
-        if: ${{ steps.changelog.outputs.skipped == 'false' }}
+        if: ${{ steps.release.outputs.changed == 'true' }}
         uses: softprops/action-gh-release@v2
         with:
-          tag_name: ${{ steps.changelog.outputs.tag }}
-          name: Release ${{ steps.changelog.outputs.version }}
-          body: "Automated release created by CI"
+          tag_name: ${{ steps.release.outputs.tag }}
+          name: Release ${{ steps.release.outputs.version }}
+          body_path: /tmp/release_notes.md

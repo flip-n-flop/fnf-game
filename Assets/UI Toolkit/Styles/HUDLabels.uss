@@ -10,64 +10,148 @@
     top: 0;
     width: 100%;
     height: 100%;
-    /* No pointer events on the root so it doesn't block gameplay input */
-    pointer-events: none;
+    flex-grow: 1;
 }
 
-/* ── In-Game Timer (Top-Left) ── */
+/* ── In-Game Timer (Left Playfield Badge) ── */
+
+.hud-timer-wrapper {
+    position: absolute;
+    bottom: 28%;
+    left: 5%;
+    align-items: flex-start;
+    justify-content: center;
+    transform-origin: left center;
+    scale: 0.9 0.9;
+}
 
 .hud-timer-container {
-    position: absolute;
-    top: 8px;
-    left: 12px;
-    height: 64px;
-    min-width: 120px;
-    padding-left: 20px;
-    padding-right: 20px;
-    background-color: rgba(30, 30, 30, 0.95);
-    border-radius: 15px;
+    margin-left: 12px;
+    width: 140px;
+    height: 70px;
+    background-color: #00000000;
+    background-image: url("project://database/Assets/Arts/InGameUI/Timer/Background.png?fileID=-1955448553306655712&guid=ea9a54eddb5cb6649ba8379ee0894ea3&type=3#Background_0");
+    -unity-background-scale-mode: stretch-to-fill;
+    border-radius: 0;
     border-width: 0;
     align-items: center;
     justify-content: center;
 }
 
+.hud-timer-clock {
+    position: absolute;
+    width: 33px;
+    height: 37px;
+    left: -12px;
+    top: 14px;
+    background-image: url("project://database/Assets/Arts/InGameUI/Timer/Clock.png?fileID=4214149858688995037&guid=b246c17d2d0c3e046a894cd50dd0dc82&type=3#Clock_0");
+    -unity-background-scale-mode: scale-to-fit;
+}
+
+.hud-timer-text-group {
+    flex-direction: row;
+    align-items: flex-end;
+    justify-content: center;
+    rotate: -7deg;
+    margin-left: 24px;
+    margin-top: 2px;
+    overflow: visible;
+}
+
 .hud-timer-text {
-    -unity-font-definition: url("project://database/Assets/TextMesh%20Pro/Fonts/Exo2-VariableFont_wght.ttf?fileID=12800000&guid=06cc052497f62034fb43e3edf087d21a&type=3#Exo2-VariableFont_wght");
+    -unity-font-definition: url("project://database/Assets/TextMesh%20Pro/Fonts/FS%20Industrie%20Bold%20Italic.otf?fileID=12800000&guid=2bbd195ae471f6740b804e576e15fa3c&type=3#FS Industrie Bold Italic");
     -unity-font-style: bold;
-    font-size: 24px;
-    color: #F5F7FA;
+    color: #FFFFFF;
     -unity-text-align: middle-center;
+    -unity-text-outline-color: #000000;
+    overflow: visible;
     padding: 0;
     margin: 0;
 }
 
-/* ── Level Title (Top-Center) ── */
+.hud-timer-digit-sec {
+    width: 23px;
+    font-size: 38px;
+    -unity-text-outline-width: 2px;
+    text-shadow: 7px 7px 0px #000000;
+}
+
+.hud-timer-dot {
+    width: 6px;
+    font-size: 32px;
+    margin-bottom: 2px;
+    -unity-text-outline-width: 1.7px;
+    text-shadow: 6px 6px 0px #000000;
+}
+
+.hud-timer-digit-centi {
+    width: 17px;
+    font-size: 28px;
+    margin-bottom: 2px;
+    -unity-text-outline-width: 1.5px;
+    text-shadow: 5px 5px 0px #000000;
+}
+
+/* ── Level Title (Bottom-Left) ── */
 
 .hud-title-wrapper {
     position: absolute;
-    top: 18px;
-    left: 0;
-    right: 0;
-    align-items: center;
-    justify-content: flex-start;
-    pointer-events: none;
+    bottom: 5%;
+    left: 5%;
+    align-items: flex-start;
+    justify-content: flex-end;
+    overflow: visible;
 }
 
 .hud-title-container {
     background-color: transparent;
     border-width: 0;
-    align-items: center;
-    justify-content: center;
+    align-items: flex-start;
+    justify-content: flex-end;
+    overflow: visible;
+}
+
+.hud-title-text-wrapper {
+    position: relative;
+    overflow: visible;
 }
 
 .hud-title-text {
-    -unity-font-definition: url("project://database/Assets/TextMesh%20Pro/Fonts/Exo2-VariableFont_wght.ttf?fileID=12800000&guid=06cc052497f62034fb43e3edf087d21a&type=3#Exo2-VariableFont_wght");
+    -unity-font-definition: url("project://database/Assets/TextMesh%20Pro/Fonts/FS%20Industrie%20Bold%20Italic.otf?fileID=12800000&guid=2bbd195ae471f6740b804e576e15fa3c&type=3#FS Industrie Bold Italic");
     -unity-font-style: bold;
-    font-size: 28px;
+    font-size: 38px;
     color: #FFFFFF;
-    -unity-text-align: middle-center;
+    -unity-text-align: middle-left;
     padding: 0;
+    padding-bottom: 12px;
+    padding-right: 14px;
     margin: 0;
+    -unity-text-outline-width: 2px;
+    -unity-text-outline-color: #000000;
+    letter-spacing: -5px;
+    overflow: visible;
+}
+
+.hud-title-text-shadow {
+    position: absolute;
+    left: 3px;
+    top: 3px;
+    color: #000000;
+    -unity-text-outline-color: #000000;
+    -unity-text-outline-width: 2px;
+}
+
+.hud-subtitle-text {
+    -unity-font-definition: url("project://database/Assets/TextMesh%20Pro/Fonts/FS%20Industrie%20Italic.otf?fileID=12800000&guid=3216756f7c4a20146a30909395f0db55&type=3#FS Industrie Italic");
+    font-size: 26px;
+    color: #FFFFFF;
+    -unity-text-align: middle-left;
+    padding: 0;
+    margin-top: -10px;
+    margin-bottom: 0;
+    margin-left: 0;
+    margin-right: 0;
+    letter-spacing: 1px;
 }
 
 /* ── Signal HUD Labels ── */
@@ -107,13 +191,17 @@
 }
 
 .signal-text {
-    -unity-font-definition: url("project://database/Assets/TextMesh%20Pro/Fonts/Exo2-VariableFont_wght.ttf?fileID=12800000&guid=06cc052497f62034fb43e3edf087d21a&type=3#Exo2-VariableFont_wght");
+    -unity-font-definition: url("project://database/Assets/TextMesh%20Pro/Fonts/FS%20Industrie%20Bold%20Italic.otf?fileID=12800000&guid=2bbd195ae471f6740b804e576e15fa3c&type=3#FS Industrie Bold Italic");
     -unity-font-style: bold;
     font-size: 24px;
-    color: white;
+    color: #FFFFFF;
     -unity-text-align: middle-center;
     padding: 0;
     margin: 0;
+    -unity-text-outline-width: 2px;
+    -unity-text-outline-color: #000000;
+    text-shadow: 7px 7px 0px #000000;
+    rotate: -15deg;
 }
 
 /* ── Tutorial Panel (Bottom-Center) ── */

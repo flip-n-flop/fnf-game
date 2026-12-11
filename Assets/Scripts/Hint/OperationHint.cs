@@ -22,6 +22,9 @@ public class OperationHint : MonoBehaviour
     [Tooltip("Input tilemap used to convert tile rows to world Y positions.")]
     [SerializeField] private Tilemap inputTilemap;
 
+    [Tooltip("SignalLineRenderer used to align hint labels with dynamic signal channel Y positions.")]
+    [SerializeField] private SignalLineRenderer signalLineRenderer;
+
     [Header("Tile Rows (must match LevelJsonLoader)")]
     [Tooltip("Tile row Y for the J signal line.")]
     [SerializeField] private int jTileRow = 12;
@@ -103,39 +106,67 @@ public class OperationHint : MonoBehaviour
         }
 
         float clockStep = LevelManager.Instance != null ? LevelManager.Instance.clockStepX : 6f;
-        float playerX = player.position.x;
-        int currentClock = Mathf.FloorToInt(playerX / clockStep);
+        float startXOffset = levelJsonLoader.StartX;
+        float relativePlayerX = Mathf.Max(0f, player.position.x - startXOffset);
+        int currentClock = Mathf.FloorToInt(relativePlayerX / clockStep);
         int nextClock = currentClock + 1;
         int signalIndex = nextClock * (int)clockStep - 1;
-        float xPos = (currentClock + 1) * clockStep + xOffset;
+        float xPos = startXOffset + (currentClock + 1) * clockStep + xOffset;
 
-        bool j = GetSignalAt(levelJsonLoader.ParsedJSignal, signalIndex);
-        bool k = GetSignalAt(levelJsonLoader.ParsedKSignal, signalIndex);
+        levelJsonLoader.ResolveDisplaySignals(out bool[] primarySignal, out bool[] secondarySignal, out string primaryLabel, out string secondaryLabel);
+
+        bool primaryVal = GetSignalAt(primarySignal, signalIndex);
+        bool secondaryVal = GetSignalAt(secondarySignal, signalIndex);
         bool preset = GetSignalAt(levelJsonLoader.ParsedPresetSignal, signalIndex);
         bool clear = GetSignalAt(levelJsonLoader.ParsedClearSignal, signalIndex);
 
-        Debug.Log($"currentClock:{currentClock} nextClock:{nextClock} signalIndex:{signalIndex} J:{j} K:{k}");
-
+        bool hasSecondary = secondarySignal != null && secondarySignal.Length > 0;
         bool hasPreset = levelJsonLoader.ParsedPresetSignal != null;
         bool hasClear = levelJsonLoader.ParsedClearSignal != null;
         bool hasAsync = hasPreset || hasClear;
 
+        Debug.Log($"currentClock:{currentClock} nextClock:{nextClock} signalIndex:{signalIndex} {primaryLabel}:{primaryVal}" +
+                  (hasSecondary ? $" {secondaryLabel}:{secondaryVal}" : string.Empty));
+
         bool asyncActiveHigh = levelJsonLoader.asyncActiveHigh;
-        string operation = ResolveOperation(j, k, preset, clear, hasPreset, hasClear, asyncActiveHigh);
+        string operation = ResolveOperation(
+            levelJsonLoader.FlipFlopType, primaryVal, secondaryVal,
+            preset, clear, hasPreset, hasClear, asyncActiveHigh);
+
+        if (signalLineRenderer == null)
+            signalLineRenderer = FindAnyObjectByType<SignalLineRenderer>();
 
         ClearLabels();
         labelsRoot = new GameObject("HintLabels");
 
-        SpawnLabel(labelsRoot.transform, $"J = {B(j)}", xPos, TileRowToWorldY(jTileRow), signalFontSize, signalColor);
+        float primaryY = signalLineRenderer != null
+            ? signalLineRenderer.GetJWorldY()
+            : TileRowToWorldY(jTileRow);
+        SpawnLabel(labelsRoot.transform, $"{primaryLabel} = {B(primaryVal)}", xPos, primaryY, signalFontSize, signalColor);
 
-        int kRow = hasAsync ? 10 : 8;
-        SpawnLabel(labelsRoot.transform, $"K = {B(k)}", xPos, TileRowToWorldY(kRow), signalFontSize, signalColor);
+        if (hasSecondary)
+        {
+            float secondaryY = signalLineRenderer != null
+                ? signalLineRenderer.GetKWorldY()
+                : TileRowToWorldY(hasAsync ? 10 : 8);
+            SpawnLabel(labelsRoot.transform, $"{secondaryLabel} = {B(secondaryVal)}", xPos, secondaryY, signalFontSize, signalColor);
+        }
 
         if (hasPreset)
-            SpawnLabel(labelsRoot.transform, $"Preset = {B(preset)}", xPos, TileRowToWorldY(presetTileRow), signalFontSize, signalColor);
+        {
+            float presetY = signalLineRenderer != null
+                ? signalLineRenderer.GetPresetWorldY()
+                : TileRowToWorldY(presetTileRow);
+            SpawnLabel(labelsRoot.transform, $"Preset = {B(preset)}", xPos, presetY, signalFontSize, signalColor);
+        }
 
         if (hasClear)
-            SpawnLabel(labelsRoot.transform, $"Clear = {B(clear)}", xPos, TileRowToWorldY(clearTileRow), signalFontSize, signalColor);
+        {
+            float clearY = signalLineRenderer != null
+                ? signalLineRenderer.GetClearWorldY()
+                : TileRowToWorldY(clearTileRow);
+            SpawnLabel(labelsRoot.transform, $"Clear = {B(clear)}", xPos, clearY, signalFontSize, signalColor);
+        }
 
         SpawnLabel(labelsRoot.transform, operation, xPos, outputHighY, operationFontSize, operationColor);
 
@@ -167,24 +198,25 @@ public class OperationHint : MonoBehaviour
         tmp.text = text;
         tmp.fontSize = fontSize;
         tmp.color = color;
-        tmp.alignment = TextAlignmentOptions.Left;
+        tmp.alignment = TextAlignmentOptions.MidlineLeft;
 
         if (labelFont != null)
             tmp.font = labelFont;
     }
 
     /// <summary>
-    /// Resolves the flip-flop operation string based on input signals and asynchronous control states.
+    /// Resolves the flip-flop operation string based on the active flip-flop type, input signals, and asynchronous control states.
     /// </summary>
-    /// <param name="j">State of the J input signal.</param>
-    /// <param name="k">State of the K input signal.</param>
+    /// <param name="ffType">Normalized flip-flop type ("JK", "SR", "D", or "T").</param>
+    /// <param name="primary">State of the primary input signal (J, S, D, or T).</param>
+    /// <param name="secondary">State of the secondary input signal (K or R; unused for D and T).</param>
     /// <param name="preset">State of the Preset signal.</param>
     /// <param name="clear">State of the Clear signal.</param>
     /// <param name="hasPreset">Whether Preset signal is defined in level data.</param>
     /// <param name="hasClear">Whether Clear signal is defined in level data.</param>
     /// <param name="asyncActiveHigh">True if async signals are active high, false if active low.</param>
     /// <returns>Descriptive string of the resolved operation state.</returns>
-    private string ResolveOperation(bool j, bool k, bool preset, bool clear,
+    private string ResolveOperation(string ffType, bool primary, bool secondary, bool preset, bool clear,
                                      bool hasPreset, bool hasClear, bool asyncActiveHigh)
     {
         bool presetActive = hasPreset && (asyncActiveHigh ? preset : !preset);
@@ -192,10 +224,24 @@ public class OperationHint : MonoBehaviour
 
         if (presetActive) return "Preset";
         if (clearActive) return "Clear";
-        if (j && k) return "Comuta";
-        if (j) return "Set";
-        if (k) return "Reset";
-        return "Mantém";
+
+        switch (ffType)
+        {
+            case "SR":
+                if (primary && secondary) return "Inválido";
+                if (primary) return "Set";
+                if (secondary) return "Reset";
+                return "Mantém";
+            case "D":
+                return primary ? "Set" : "Reset";
+            case "T":
+                return primary ? "Comuta" : "Mantém";
+            default:
+                if (primary && secondary) return "Comuta";
+                if (primary) return "Set";
+                if (secondary) return "Reset";
+                return "Mantém";
+        }
     }
 
     /// <summary>

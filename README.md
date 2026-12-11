@@ -1,6 +1,7 @@
 # Flip’n Flop: um jogo educacional para construção interativa de diagramas de tempo
 
-![Versão do Jogo](https://img.shields.io/github/v/release/fredericodgv/flipnflop?style=for-the-badge&label=Vers%C3%A3o)
+![Release](https://img.shields.io/github/v/release/flip-n-flop/fnf-game?style=for-the-badge&label=Release)
+![Dev](https://img.shields.io/badge/Dev-0.16.5-orange?style=for-the-badge)
 
 Bem-vindo ao repositório do **Flip’n Flop**! Este documento serve como guia para o desenvolvimento, organização e contribuição com o projeto.
 

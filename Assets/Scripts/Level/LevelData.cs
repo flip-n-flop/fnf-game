@@ -101,6 +101,12 @@ public class LevelData
     public string LevelName { get; set; }
 
     /// <summary>
+    /// Flip-flop logic type for this level ("JK", "SR", "D", or "T"). Defaults to "JK".
+    /// </summary>
+    [JsonProperty("ffType")]
+    public string FFType { get; set; } = "JK";
+
+    /// <summary>
     /// Total number of clock cycles present in the level.
     /// </summary>
     [JsonProperty("clockCycles")]
@@ -140,6 +146,34 @@ public class LevelData
     public bool[] KSignal { get; set; }
 
     /// <summary>
+    /// Boolean signal sequence for the S (Set) input line in SR flip-flop levels.
+    /// </summary>
+    [JsonProperty("sSignal")]
+    [JsonConverter(typeof(BinaryBoolArrayConverter))]
+    public bool[] SSignal { get; set; }
+
+    /// <summary>
+    /// Boolean signal sequence for the R (Reset) input line in SR flip-flop levels.
+    /// </summary>
+    [JsonProperty("rSignal")]
+    [JsonConverter(typeof(BinaryBoolArrayConverter))]
+    public bool[] RSignal { get; set; }
+
+    /// <summary>
+    /// Boolean signal sequence for the D (Data) input line in D flip-flop levels.
+    /// </summary>
+    [JsonProperty("dSignal")]
+    [JsonConverter(typeof(BinaryBoolArrayConverter))]
+    public bool[] DSignal { get; set; }
+
+    /// <summary>
+    /// Boolean signal sequence for the T (Toggle) input line in T flip-flop levels.
+    /// </summary>
+    [JsonProperty("tSignal")]
+    [JsonConverter(typeof(BinaryBoolArrayConverter))]
+    public bool[] TSignal { get; set; }
+
+    /// <summary>
     /// Boolean signal sequence for the asynchronous Preset input line.
     /// </summary>
     [JsonProperty("presetSignal")]
@@ -158,35 +192,35 @@ public class LevelData
     /// </summary>
     [JsonProperty("jSignalColor")]
     [JsonConverter(typeof(UnityColorConverter))]
-    public Color JSignalColor { get; set; } = Color.white;
+    public Color JSignalColor { get; set; } = new Color(0xBD / 255f, 0xC0 / 255f, 0xCE / 255f);
 
     /// <summary>
     /// Custom rendering color for the K signal line.
     /// </summary>
     [JsonProperty("kSignalColor")]
     [JsonConverter(typeof(UnityColorConverter))]
-    public Color KSignalColor { get; set; } = Color.white;
+    public Color KSignalColor { get; set; } = new Color(0xBD / 255f, 0xC0 / 255f, 0xCE / 255f);
 
     /// <summary>
     /// Custom rendering color for the Preset signal line.
     /// </summary>
     [JsonProperty("presetSignalColor")]
     [JsonConverter(typeof(UnityColorConverter))]
-    public Color PresetSignalColor { get; set; } = Color.white;
+    public Color PresetSignalColor { get; set; } = new Color(0xBD / 255f, 0xC0 / 255f, 0xCE / 255f);
 
     /// <summary>
     /// Custom rendering color for the Clear signal line.
     /// </summary>
     [JsonProperty("clearSignalColor")]
     [JsonConverter(typeof(UnityColorConverter))]
-    public Color ClearSignalColor { get; set; } = Color.white;
+    public Color ClearSignalColor { get; set; } = new Color(0xBD / 255f, 0xC0 / 255f, 0xCE / 255f);
 
     /// <summary>
     /// Custom rendering color for the Clock signal line.
     /// </summary>
     [JsonProperty("clockSignalColor")]
     [JsonConverter(typeof(UnityColorConverter))]
-    public Color ClockSignalColor { get; set; } = Color.white;
+    public Color ClockSignalColor { get; set; } = new Color(0xBD / 255f, 0xC0 / 255f, 0xCE / 255f);
 
     /// <summary>
     /// Boolean band layout array for the floor terrain.

@@ -1,0 +1,13 @@
+﻿{
+    "levelName": "t_rising_basic",
+    "levelDescription": "Fase de teste basica para Flip-Flop T (borda de subida): alternancia (Toggle) quando T=1 e manutencao quando T=0",
+    "levelID": "9003001",
+    "levelOrder": 105,
+    "ffType": "T",
+    "clockCicles": 6,
+    "activeClockEdge": "rising",
+    "tSignal": "000111 100000 000111 111111 100000 000111 100000",
+    "ceiling": "111111 111111 111111 111111 111111 111111 111111",
+    "floor": "111111 111111 111111 111111 111111 111111 111111",
+    "obstacles": []
+}

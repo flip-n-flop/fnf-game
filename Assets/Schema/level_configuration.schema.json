@@ -46,6 +46,26 @@
             "pattern": "^[01 ]+$",
             "description": "Sequência binária para o K (sequência de 1s e 0s)."
         },
+        "sSignal": {
+            "type": "string",
+            "pattern": "^[01 ]+$",
+            "description": "Sequência binária para o S (Set) em Flip-Flop SR."
+        },
+        "rSignal": {
+            "type": "string",
+            "pattern": "^[01 ]+$",
+            "description": "Sequência binária para o R (Reset) em Flip-Flop SR."
+        },
+        "dSignal": {
+            "type": "string",
+            "pattern": "^[01 ]+$",
+            "description": "Sequência binária para o D (Data) em Flip-Flop D."
+        },
+        "tSignal": {
+            "type": "string",
+            "pattern": "^[01 ]+$",
+            "description": "Sequência binária para o T (Toggle) em Flip-Flop T."
+        },
         "presetSignal": {
             "type": "string",
             "pattern": "^[01 ]+$",
@@ -83,6 +103,8 @@
                         "enum": [
                             "Rock",
                             "Mace",
+                            "Rat",
+                            "SewerRat",
                             "Button",
                             "Wall",
                             "SpikeTrap",
@@ -122,17 +144,57 @@
     },
     "allOf": [
       {
-      	"if": {
+        "if": {
           "properties": { "ffType": { "const": "JK" } }
         },
         "then": {
           "required": ["jSignal", "kSignal"]
         },
         "else": {
-            "properties": {
-                "jSignal": false,
-                "kSignal": false
-            }
+          "properties": {
+            "jSignal": false,
+            "kSignal": false
+          }
+        }
+      },
+      {
+        "if": {
+          "properties": { "ffType": { "const": "SR" } }
+        },
+        "then": {
+          "required": ["sSignal", "rSignal"]
+        },
+        "else": {
+          "properties": {
+            "sSignal": false,
+            "rSignal": false
+          }
+        }
+      },
+      {
+        "if": {
+          "properties": { "ffType": { "const": "D" } }
+        },
+        "then": {
+          "required": ["dSignal"]
+        },
+        "else": {
+          "properties": {
+            "dSignal": false
+          }
+        }
+      },
+      {
+        "if": {
+          "properties": { "ffType": { "const": "T" } }
+        },
+        "then": {
+          "required": ["tSignal"]
+        },
+        "else": {
+          "properties": {
+            "tSignal": false
+          }
         }
       },
       {

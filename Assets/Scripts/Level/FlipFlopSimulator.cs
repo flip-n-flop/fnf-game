@@ -97,11 +97,6 @@ public static class FlipFlopSimulator
 
             string asyncToken;
 
-            if (hasPreset && hasClear)
-            {
-                throw new InvalidOperationException($"Invalid level inputs: Asynchronous Preset and Clear cannot be active simultaneously at tile {i}.");
-            }
-
             if (hasPreset || hasClear)
             {
                 q = hasClear ? false : true;
@@ -137,7 +132,7 @@ public static class FlipFlopSimulator
     #region SR Flip-Flop Simulation
 
     /// <summary>
-    /// Computes SR flip-flop timeline with doubled-resolution output.
+    /// Computes SR flip-flop timeline with doubled-resolution output and optional asynchronous preset/clear support.
     /// Returns doubled-resolution output: each input tile produces 2 output positions (X.0 and X.5).
     /// Timeline length = (diagramLength+1) * 2, where even indices are sync, odd indices are async.
     /// S=1 sets Q, R=1 resets Q, S=R=1 is invalid.
@@ -150,9 +145,13 @@ public static class FlipFlopSimulator
     /// <param name="ops">Output array containing operation tokens for each step.</param>
     /// <param name="events">Output list containing state change events.</param>
     /// <param name="invalidStateToZero">If true, handles invalid S=R=1 state by forcing output to false.</param>
+    /// <param name="presetSignal">Optional input array for asynchronous Preset signal values.</param>
+    /// <param name="clearSignal">Optional input array for asynchronous Clear signal values.</param>
+    /// <param name="asyncActiveHigh">If true, preset/clear active when signal=1; if false, active when signal=0.</param>
     /// <returns>Boolean array representing the output Q signal timeline over time.</returns>
     public static bool[] SimulateSR(bool[] sSignal, bool[] rSignal, int clockStep, int diagramLength,
-        out string[] ops, out List<SignalEvent> events, bool invalidStateToZero = true)
+        out string[] ops, out List<SignalEvent> events, bool invalidStateToZero = true,
+        bool[] presetSignal = null, bool[] clearSignal = null, bool asyncActiveHigh = true)
     {
         ops = null;
         events = null;
@@ -165,6 +164,7 @@ public static class FlipFlopSimulator
         var eventList = new List<SignalEvent>();
 
         bool q = false;
+        bool asyncAtPreviousTile = false;
 
         for (int i = 0; i < inputLength; i++)
         {
@@ -174,43 +174,87 @@ public static class FlipFlopSimulator
             bool isEdge = (clockStep > 0 && i > 0 && (i % clockStep) == 0);
 
             bool qBeforeSync = q;
+            bool syncApplied = false;
             string syncToken = null;
 
             if (isEdge)
             {
-                bool s = GetAt(sSignal, i - 1);
-                bool r = GetAt(rSignal, i - 1);
+                if (!asyncAtPreviousTile)
+                {
+                    bool s = GetAt(sSignal, i - 1);
+                    bool r = GetAt(rSignal, i - 1);
 
-                if (s && r)
-                {
-                    throw new InvalidOperationException($"Invalid level inputs: Set (S) and Reset (R) cannot be active simultaneously at tile {i - 1}.");
-                }
-                else if (s)
-                {
-                    q = true;
-                    syncToken = qBeforeSync != q ? "set_sync" : "hold_sync";
-                }
-                else if (r)
-                {
-                    q = false;
-                    syncToken = qBeforeSync != q ? "reset_sync" : "hold_sync";
+                    if (s && r)
+                    {
+                        if (invalidStateToZero) q = false;
+                        syncToken = qBeforeSync != q ? "reset_sync" : "hold_sync";
+                    }
+                    else if (s)
+                    {
+                        q = true;
+                        syncToken = qBeforeSync != q ? "set_sync" : "hold_sync";
+                    }
+                    else if (r)
+                    {
+                        q = false;
+                        syncToken = qBeforeSync != q ? "reset_sync" : "hold_sync";
+                    }
+                    else
+                    {
+                        syncToken = "hold_sync";
+                    }
+
+                    syncApplied = true;
+
+                    if (q != qBeforeSync)
+                    {
+                        eventList.Add(new SignalEvent(i, q));
+                    }
                 }
                 else
                 {
-                    syncToken = "hold_sync";
-                }
-
-                if (q != qBeforeSync)
-                {
-                    eventList.Add(new SignalEvent(i, q));
+                    syncApplied = false;
+                    syncToken = "sync_ignored";
                 }
             }
 
             timeline[syncIndex] = q;
-            opArr[syncIndex] = syncToken ?? (qBeforeSync == q ? "keep" : (q ? "set_initial" : "reset_initial"));
+            opArr[syncIndex] = syncApplied && syncToken != null && syncToken != "hold_sync"
+                ? syncToken
+                : (syncToken == "sync_ignored" ? syncToken : (qBeforeSync == q ? "keep" : (q ? "set_initial" : "reset_initial")));
+
+            bool qBeforeAsync = q;
+            bool presetValue = GetAt(presetSignal, i);
+            bool clearValue = GetAt(clearSignal, i);
+
+            bool hasPreset = presetSignal != null && i < presetSignal.Length && (asyncActiveHigh ? presetValue : !presetValue);
+            bool hasClear = clearSignal != null && i < clearSignal.Length && (asyncActiveHigh ? clearValue : !clearValue);
+
+            string asyncToken;
+
+            if (hasPreset || hasClear)
+            {
+                q = hasClear ? false : true;
+
+                asyncToken = (q != qBeforeAsync)
+                    ? (hasClear ? "clear_async" : "preset_async")
+                    : (hasClear ? "clear_async_noop" : "preset_async_noop");
+
+                if (q != qBeforeAsync)
+                {
+                    eventList.Add(new SignalEvent(i + 0.5f, q));
+                }
+
+                asyncAtPreviousTile = true;
+            }
+            else
+            {
+                asyncToken = (qBeforeAsync == q) ? "keep" : (q ? "set_initial" : "reset_initial");
+                asyncAtPreviousTile = false;
+            }
 
             timeline[asyncIndex] = q;
-            opArr[asyncIndex] = "keep";
+            opArr[asyncIndex] = asyncToken;
         }
 
         ops = opArr;
@@ -252,7 +296,7 @@ public static class FlipFlopSimulator
         var eventList = new List<SignalEvent>();
 
         bool q = false;
-        bool asyncSincePrevEdge = false;
+        bool asyncAtPreviousTile = false;
 
         for (int i = 0; i < inputLength; i++)
         {
@@ -267,7 +311,7 @@ public static class FlipFlopSimulator
 
             if (isEdge)
             {
-                if (!asyncSincePrevEdge)
+                if (!asyncAtPreviousTile)
                 {
                     bool d = GetAt(dSignal, i - 1);
                     q = d;
@@ -285,8 +329,6 @@ public static class FlipFlopSimulator
                     syncApplied = false;
                     syncToken = "sync_ignored";
                 }
-
-                asyncSincePrevEdge = false;
             }
 
             timeline[syncIndex] = q;
@@ -316,11 +358,12 @@ public static class FlipFlopSimulator
                     eventList.Add(new SignalEvent(i + 0.5f, q));
                 }
 
-                asyncSincePrevEdge = true;
+                asyncAtPreviousTile = true;
             }
             else
             {
                 asyncToken = (qBeforeAsync == q) ? "keep" : (q ? "set_initial" : "reset_initial");
+                asyncAtPreviousTile = false;
             }
 
             timeline[asyncIndex] = q;
@@ -366,7 +409,7 @@ public static class FlipFlopSimulator
         var eventList = new List<SignalEvent>();
 
         bool q = false;
-        bool asyncSincePrevEdge = false;
+        bool asyncAtPreviousTile = false;
 
         for (int i = 0; i < inputLength; i++)
         {
@@ -381,7 +424,7 @@ public static class FlipFlopSimulator
 
             if (isEdge)
             {
-                if (!asyncSincePrevEdge)
+                if (!asyncAtPreviousTile)
                 {
                     bool t = GetAt(tSignal, i - 1);
                     if (t) q = !q;
@@ -399,8 +442,6 @@ public static class FlipFlopSimulator
                     syncApplied = false;
                     syncToken = "sync_ignored";
                 }
-
-                asyncSincePrevEdge = false;
             }
 
             timeline[syncIndex] = q;
@@ -430,11 +471,12 @@ public static class FlipFlopSimulator
                     eventList.Add(new SignalEvent(i + 0.5f, q));
                 }
 
-                asyncSincePrevEdge = true;
+                asyncAtPreviousTile = true;
             }
             else
             {
                 asyncToken = (qBeforeAsync == q) ? "keep" : (q ? "set_initial" : "reset_initial");
+                asyncAtPreviousTile = false;
             }
 
             timeline[asyncIndex] = q;
