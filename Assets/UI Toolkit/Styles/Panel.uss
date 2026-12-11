@@ -32,25 +32,25 @@
 }
 
 .config-container {
-    width: 95%;
+    width: 100%;
     height: 100%;
     flex-grow: 1;
     flex-shrink: 1;
     align-items: stretch;
     justify-content: flex-start;
-    padding: 18px 24px;
+    padding: 14px 36px 76px 36px;
     margin: 0 auto;
 }
 
 .config-header {
     flex-shrink: 0;
     align-items: center;
-    margin-bottom: 8px;
+    margin-bottom: 4px;
 }
 
 .config-title {
     font-size: 26px;
-    margin-bottom: 8px;
+    margin-bottom: 4px;
     -unity-text-align: middle-center;
 }
 
@@ -59,11 +59,12 @@
     flex-direction: row;
     flex-shrink: 0;
     justify-content: center;
-    margin-bottom: 14px;
+    align-items: center;
+    margin-bottom: 12px;
 }
 
 .menu-button.config-tab-button {
-    width: 132px;
+    width: 126px;
     height: 46px;
     min-height: 46px;
     margin-left: 5px;
@@ -72,6 +73,40 @@
     padding-left: 8px;
     padding-right: 8px;
     font-size: 18px;
+}
+
+.menu-button.config-tab-button.tab-button-active {
+    background-color: #2F5BFF;
+    border-left-color: #FFB347;
+    border-right-color: #FFB347;
+    border-top-color: #FFB347;
+    border-bottom-color: #FFB347;
+    border-left-width: 2px;
+    border-right-width: 2px;
+    border-top-width: 2px;
+    border-bottom-width: 2px;
+}
+
+.menu-button.config-tab-arrow {
+    width: 52px;
+    min-width: 52px;
+    height: 42px;
+    min-height: 42px;
+    margin-left: 4px;
+    margin-right: 4px;
+    margin-bottom: 0;
+    padding-left: 4px;
+    padding-right: 4px;
+    font-size: 16px;
+    -unity-font-style: bold;
+    border-left-color: #FFB347;
+    border-right-color: #FFB347;
+    border-top-color: #FFB347;
+    border-bottom-color: #FFB347;
+    border-left-width: 1px;
+    border-right-width: 1px;
+    border-top-width: 1px;
+    border-bottom-width: 1px;
 }
 
 .config-pages {
@@ -83,7 +118,7 @@
     border-top-right-radius: 14px;
     border-bottom-left-radius: 14px;
     border-bottom-right-radius: 14px;
-    padding: 16px;
+    padding: 12px 24px;
     overflow: hidden;
 }
 
@@ -93,21 +128,24 @@
     flex-grow: 1;
     flex-shrink: 1;
     flex-direction: column;
-    padding: 16px;
+    padding: 8px 16px;
 }
 
 .config-color-page,
 .config-controls-page {
     justify-content: flex-start;
+    align-items: center;
 }
 
 .config-controls-page {
-    padding: 12px 16px;
+    padding: 10px 16px;
 }
 
 .config-audio-page,
 .config-video-page {
     justify-content: center;
+    max-width: 760px;
+    align-self: center;
 }
 
 .config-section-title {
@@ -115,7 +153,7 @@
     color: rgb(255, 255, 255);
     -unity-font-style: bold;
     font-size: 22px;
-    margin-bottom: 12px;
+    margin-bottom: 8px;
     -unity-text-align: upper-center;
 }
 
@@ -124,8 +162,8 @@
     color: rgb(200, 200, 200);
     -unity-font-style: bold;
     font-size: 16px;
-    margin-top: 10px;
-    margin-bottom: 8px;
+    margin-top: 8px;
+    margin-bottom: 6px;
     -unity-text-align: upper-center;
 }
 
@@ -145,6 +183,7 @@
 
 .config-color-scroll {
     width: 100%;
+    max-width: 920px;
     flex-grow: 1;
     flex-shrink: 1;
     padding-right: 4px;
@@ -170,8 +209,8 @@
 }
 
 .config-signal-label {
-    width: 84px;
-    min-width: 84px;
+    width: 96px;
+    min-width: 96px;
     font-size: 18px;
     -unity-text-align: middle-left;
 }
@@ -216,11 +255,48 @@
 .config-swatches {
     flex-grow: 1;
     flex-shrink: 1;
-    height: 34px;
+    height: 36px;
     flex-direction: row;
     flex-wrap: nowrap;
     align-items: center;
-    overflow: hidden;
+    overflow: visible;
+}
+
+.config-swatch {
+    border-top-left-radius: 5px;
+    border-top-right-radius: 5px;
+    border-bottom-left-radius: 5px;
+    border-bottom-right-radius: 5px;
+    border-left-width: 2px;
+    border-right-width: 2px;
+    border-top-width: 2px;
+    border-bottom-width: 2px;
+    border-left-color: rgba(0, 0, 0, 0);
+    border-right-color: rgba(0, 0, 0, 0);
+    border-top-color: rgba(0, 0, 0, 0);
+    border-bottom-color: rgba(0, 0, 0, 0);
+    transition-property: scale;
+    transition-duration: 0.08s;
+}
+
+.config-swatch-selected {
+    border-left-color: white;
+    border-right-color: white;
+    border-top-color: white;
+    border-bottom-color: white;
+}
+
+.config-swatch:hover,
+.config-swatch:focus {
+    scale: 1.22 1.22;
+    border-left-width: 3px;
+    border-right-width: 3px;
+    border-top-width: 3px;
+    border-bottom-width: 3px;
+    border-left-color: #36E5FF;
+    border-right-color: #36E5FF;
+    border-top-color: #36E5FF;
+    border-bottom-color: #36E5FF;
 }
 
 .menu-button.config-plus-button {
@@ -260,18 +336,14 @@
 
 .config-controls-scroll {
     width: 100%;
+    max-width: 780px;
     flex-grow: 1;
     flex-shrink: 1;
-    margin-bottom: 14px;
-    background-color: rgba(0, 0, 0, 0.2);
-    border-top-left-radius: 10px;
-    border-top-right-radius: 10px;
-    border-bottom-left-radius: 10px;
-    border-bottom-right-radius: 10px;
-    padding-top: 10px;
-    padding-right: 10px;
-    padding-bottom: 10px;
-    padding-left: 10px;
+    margin-bottom: 10px;
+    padding-top: 8px;
+    padding-right: 16px;
+    padding-bottom: 8px;
+    padding-left: 16px;
 }
 
 .menu-button.config-restore-button {

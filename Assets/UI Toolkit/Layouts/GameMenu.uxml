@@ -63,9 +63,9 @@
                     </ui:Button>
                 </ui:VisualElement>
             </ui:VisualElement>
-            <ui:VisualElement name="PanelOptions" class="screen-panel hidden">
+            <ui:VisualElement name="PanelOptions" class="screen-panel config-fullscreen-panel hidden">
                 <ui:VisualElement class="content-card config-content-card">
-                    <ui:Instance template="ConfigMenu" />
+                    <ui:Instance template="ConfigMenu" style="width: 100%; height: 100%; flex-grow: 1;" />
                 </ui:VisualElement>
             </ui:VisualElement>
             <ui:VisualElement name="HowToPlay" class="panel hidden">

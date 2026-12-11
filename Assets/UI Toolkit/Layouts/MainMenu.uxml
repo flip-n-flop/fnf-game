@@ -11,7 +11,7 @@
         src="project://database/Assets/UI%20Toolkit/Styles/Panel.uss?fileID=7433441132597879392&amp;guid=5b6ccb061d6f6e54b939846c701d8098&amp;type=3#Panel" />
     <ui:VisualElement class="screen bg-main">
         <ui:VisualElement class="overlay" />
-        <ui:VisualElement name="MainMenu" class="panel" style="display: flex;">
+        <ui:VisualElement name="MainMenu" class="panel">
             <ui:VisualElement class="card menu-card-small">
                 <ui:Button text="Jogar" name="PlayButton" class="btn">
                     <Bindings>
@@ -143,9 +143,9 @@
             <ui:Instance template="HowToPlayMenu" name="TemplateContainer"
                 style="flex-grow: 1; align-items: center; align-self: center; justify-content: center; width: 100%; height: 100%;" />
         </ui:VisualElement>
-        <ui:VisualElement name="Settings" class="panel hidden">
+        <ui:VisualElement name="Settings" class="panel config-fullscreen-panel hidden">
             <ui:VisualElement class="content-card config-content-card">
-                <ui:Instance template="ConfigMenu" name="ConfigTemplateContainer" />
+                <ui:Instance template="ConfigMenu" name="ConfigTemplateContainer" style="width: 100%; height: 100%; flex-grow: 1;" />
             </ui:VisualElement>
         </ui:VisualElement>
         <ui:Button text="Voltar" name="BackButton" class="btn back hidden">

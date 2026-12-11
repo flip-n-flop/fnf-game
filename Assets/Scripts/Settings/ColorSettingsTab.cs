@@ -416,6 +416,7 @@ public class ColorSettingsTab : ISettingsTab
             Color color = SignalColorManager.PresetColors[i];
 
             Button swatch = new();
+            swatch.AddToClassList("config-swatch");
 
             swatch.style.width = 30;
             swatch.style.height = 30;
@@ -430,15 +431,10 @@ public class ColorSettingsTab : ISettingsTab
             swatch.style.paddingBottom = 0;
             swatch.style.paddingLeft = 0;
 
-            swatch.style.marginRight = 5;
-            swatch.style.marginBottom = 5;
+            swatch.style.marginRight = 6;
+            swatch.style.marginBottom = 0;
 
             swatch.style.backgroundColor = color;
-
-            swatch.style.borderTopWidth = 2;
-            swatch.style.borderBottomWidth = 2;
-            swatch.style.borderLeftWidth = 2;
-            swatch.style.borderRightWidth = 2;
 
             swatch.clicked += () =>
             {
@@ -493,12 +489,7 @@ public class ColorSettingsTab : ISettingsTab
     {
         for (int i = 0; i < swatches.Count; i++)
         {
-            Color borderColor = i == selectedIndex ? Color.white : Color.clear;
-
-            swatches[i].style.borderTopColor = borderColor;
-            swatches[i].style.borderBottomColor = borderColor;
-            swatches[i].style.borderLeftColor = borderColor;
-            swatches[i].style.borderRightColor = borderColor;
+            swatches[i].EnableInClassList("config-swatch-selected", i == selectedIndex);
         }
     }
 

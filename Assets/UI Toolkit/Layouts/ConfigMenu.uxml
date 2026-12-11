@@ -10,6 +10,7 @@
             </ui:Label>
         </ui:VisualElement>
         <ui:VisualElement name="TabsArea" class="config-tabs">
+            <ui:Button text="&lt;" name="BtnTabPrev" focusable="false" class="menu-button config-tab-arrow"/>
             <ui:Button text="Cores" name="BtnTabColors" class="menu-button config-tab-button">
                 <Bindings>
                     <UnityEngine.Localization.LocalizedString property="text" table="GUID:b078eccd26181e348bead05bd7da94cb" entry="Id(14583920174)"/>
@@ -30,6 +31,7 @@
                     <UnityEngine.Localization.LocalizedString property="text" table="GUID:b078eccd26181e348bead05bd7da94cb" entry="Id(38475619203)"/>
                 </Bindings>
             </ui:Button>
+            <ui:Button text="&gt;" name="BtnTabNext" focusable="false" class="menu-button config-tab-arrow"/>
         </ui:VisualElement>
         <ui:VisualElement name="PagesArea" class="config-pages">
             <ui:VisualElement name="PanelColor" class="config-page config-color-page" style="display: flex;">
@@ -46,19 +48,15 @@
                     </ui:Label>
                     <ui:DropdownField name="DropdownPaleta" class="config-palette-dropdown"/>
                 </ui:VisualElement>
-                <ui:ScrollView name="ColorScrollView" class="config-color-scroll">
+                <ui:ScrollView name="ColorScrollView" horizontal-scroller-visibility="Hidden" vertical-scroller-visibility="Auto" class="config-color-scroll">
                     <ui:VisualElement class="config-color-row">
-                        <ui:Label text="J" class="config-signal-label">
-                            <Bindings>
-                                <UnityEngine.Localization.LocalizedString property="text" table="GUID:b078eccd26181e348bead05bd7da94cb" entry="Id(84736291048)"/>
-                            </Bindings>
-                        </ui:Label>
+                        <ui:Label text="J/S/T/D" class="config-signal-label"/>
                         <ui:VisualElement name="PreviewJ" class="config-color-preview"/>
                         <ui:VisualElement name="ContainerSwatchesJ" class="config-swatches"/>
                         <ui:Button name="BtnCustomJ" text="+" class="menu-button config-plus-button"/>
                     </ui:VisualElement>
                     <ui:VisualElement class="config-color-row">
-                        <ui:Label text="K" class="config-signal-label"/>
+                        <ui:Label text="K/R" class="config-signal-label"/>
                         <ui:VisualElement name="PreviewK" class="config-color-preview"/>
                         <ui:VisualElement name="ContainerSwatchesK" class="config-swatches"/>
                         <ui:Button name="BtnCustomK" text="+" triple-click-selects-line="false" class="menu-button config-plus-button"/>
@@ -158,7 +156,7 @@
                 </ui:VisualElement>
             </ui:VisualElement>
             <ui:VisualElement name="PanelControls" class="config-page config-controls-page" style="display: none;">
-                <ui:ScrollView name="ControlsScrollView" class="config-controls-scroll"/>
+                <ui:ScrollView name="ControlsScrollView" horizontal-scroller-visibility="Hidden" vertical-scroller-visibility="Auto" class="config-controls-scroll"/>
                 <ui:Button name="BtnRestoreControls" text="Restaurar Padrão" class="menu-button config-restore-button">
                     <Bindings>
                         <UnityEngine.Localization.LocalizedString property="text" table="GUID:b078eccd26181e348bead05bd7da94cb" entry="Id(10293847544)"/>
