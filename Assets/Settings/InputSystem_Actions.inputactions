@@ -61,7 +61,7 @@
                     "path": "<Keyboard>/a",
                     "interactions": "",
                     "processors": "",
-                    "groups": "",
+                    "groups": "Keyboard&Mouse",
                     "action": "Move",
                     "isComposite": false,
                     "isPartOfComposite": true
@@ -72,14 +72,25 @@
                     "path": "<Keyboard>/d",
                     "interactions": "",
                     "processors": "",
-                    "groups": "",
+                    "groups": "Keyboard&Mouse",
                     "action": "Move",
                     "isComposite": false,
                     "isPartOfComposite": true
                 },
                 {
-                    "name": "Arrows",
-                    "id": "5fb9a312-b9f5-4376-85d0-2cc1b7e758f6",
+                    "name": "",
+                    "id": "978bfe49-cc26-4a3d-ab7b-7d7a29327403",
+                    "path": "<Gamepad>/leftStick/x",
+                    "interactions": "",
+                    "processors": "",
+                    "groups": "Gamepad",
+                    "action": "Move",
+                    "isComposite": false,
+                    "isPartOfComposite": false
+                },
+                {
+                    "name": "DPad",
+                    "id": "fbc00a6a-b4a8-4354-ac29-91e05fb0c12e",
                     "path": "1DAxis",
                     "interactions": "",
                     "processors": "",
@@ -91,10 +102,10 @@
                 {
                     "name": "negative",
                     "id": "a7c08b91-371c-4851-bf9f-ca597027b037",
-                    "path": "<Keyboard>/leftArrow",
+                    "path": "<Gamepad>/dpad/left",
                     "interactions": "",
                     "processors": "",
-                    "groups": "",
+                    "groups": "Gamepad",
                     "action": "Move",
                     "isComposite": false,
                     "isPartOfComposite": true
@@ -102,24 +113,13 @@
                 {
                     "name": "positive",
                     "id": "76875a89-ec24-4655-bac8-fdd84da96c02",
-                    "path": "<Keyboard>/rightArrow",
+                    "path": "<Gamepad>/dpad/right",
                     "interactions": "",
                     "processors": "",
-                    "groups": "",
+                    "groups": "Gamepad",
                     "action": "Move",
                     "isComposite": false,
                     "isPartOfComposite": true
-                },
-                {
-                    "name": "",
-                    "id": "978bfe49-cc26-4a3d-ab7b-7d7a29327403",
-                    "path": "<Gamepad>/leftStick/x",
-                    "interactions": "",
-                    "processors": "",
-                    "groups": ";Gamepad",
-                    "action": "Move",
-                    "isComposite": false,
-                    "isPartOfComposite": false
                 },
                 {
                     "name": "",
@@ -128,17 +128,6 @@
                     "interactions": "",
                     "processors": "",
                     "groups": "Joystick",
-                    "action": "Move",
-                    "isComposite": false,
-                    "isPartOfComposite": false
-                },
-                {
-                    "name": "",
-                    "id": "fbc00a6a-b4a8-4354-ac29-91e05fb0c12e",
-                    "path": "<Gamepad>/dpad/x",
-                    "interactions": "",
-                    "processors": "",
-                    "groups": "",
                     "action": "Move",
                     "isComposite": false,
                     "isPartOfComposite": false
@@ -200,17 +189,6 @@
                 },
                 {
                     "name": "",
-                    "id": "26120b1d-8582-4a9e-a5b9-d1595155fdbd",
-                    "path": "<Keyboard>/upArrow",
-                    "interactions": "",
-                    "processors": "",
-                    "groups": "Keyboard&Mouse",
-                    "action": "Flip",
-                    "isComposite": false,
-                    "isPartOfComposite": false
-                },
-                {
-                    "name": "",
                     "id": "84db454d-7c4e-40e6-ad20-d6c494c29640",
                     "path": "<Gamepad>/buttonNorth",
                     "interactions": "",
@@ -222,33 +200,11 @@
                 },
                 {
                     "name": "",
-                    "id": "af05e090-32da-4d66-881e-a97a0a9d8e5d",
-                    "path": "<Keyboard>/s",
-                    "interactions": "",
-                    "processors": "",
-                    "groups": "",
-                    "action": "Flip",
-                    "isComposite": false,
-                    "isPartOfComposite": false
-                },
-                {
-                    "name": "",
-                    "id": "e2676382-b490-4c75-9020-a910d9f1e813",
-                    "path": "<Keyboard>/downArrow",
-                    "interactions": "",
-                    "processors": "",
-                    "groups": "",
-                    "action": "Flip",
-                    "isComposite": false,
-                    "isPartOfComposite": false
-                },
-                {
-                    "name": "",
                     "id": "8d83f3ee-f821-4357-8ce2-664e74bbb0b4",
                     "path": "<XRController>/{PrimaryTrigger}",
                     "interactions": "",
                     "processors": "",
-                    "groups": "XR;Gamepad",
+                    "groups": "XR",
                     "action": "Flip",
                     "isComposite": false,
                     "isPartOfComposite": false
@@ -259,7 +215,7 @@
                     "path": "<Keyboard>/shift",
                     "interactions": "",
                     "processors": "",
-                    "groups": "",
+                    "groups": "Keyboard&Mouse",
                     "action": "Dash",
                     "isComposite": false,
                     "isPartOfComposite": false
@@ -270,7 +226,7 @@
                     "path": "<Gamepad>/buttonEast",
                     "interactions": "",
                     "processors": "",
-                    "groups": "",
+                    "groups": "Gamepad",
                     "action": "Dash",
                     "isComposite": false,
                     "isPartOfComposite": false
@@ -854,7 +810,7 @@
                     "path": "<Keyboard>/b",
                     "interactions": "",
                     "processors": "",
-                    "groups": "",
+                    "groups": "Keyboard&Mouse",
                     "action": "Hint",
                     "isComposite": false,
                     "isPartOfComposite": false
@@ -865,7 +821,7 @@
                     "path": "<Gamepad>/leftShoulder",
                     "interactions": "",
                     "processors": "",
-                    "groups": "",
+                    "groups": "Gamepad",
                     "action": "Hint",
                     "isComposite": false,
                     "isPartOfComposite": false
@@ -876,7 +832,7 @@
                     "path": "<Keyboard>/h",
                     "interactions": "",
                     "processors": "",
-                    "groups": "",
+                    "groups": "Keyboard&Mouse",
                     "action": "ClockToggle",
                     "isComposite": false,
                     "isPartOfComposite": false
@@ -887,7 +843,7 @@
                     "path": "<Gamepad>/buttonWest",
                     "interactions": "",
                     "processors": "",
-                    "groups": "",
+                    "groups": "Gamepad",
                     "action": "ClockToggle",
                     "isComposite": false,
                     "isPartOfComposite": false

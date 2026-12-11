@@ -1,8 +1,11 @@
+using System;
+using System.Collections.Generic;
 using UnityEngine;
 using UnityEngine.InputSystem;
-using UnityEngine.UIElements;
 using UnityEngine.Localization;
 using UnityEngine.Localization.Settings;
+using UnityEngine.ResourceManagement.AsyncOperations;
+using UnityEngine.UIElements;
 
 #region Config Structs
 
@@ -10,7 +13,7 @@ using UnityEngine.Localization.Settings;
 /// Defines a configurable input action binding setup in the rebind menu.
 /// Interacts with Unity Input System <see cref="InputActionReference"/> and Unity Localization <see cref="LocalizedString"/>.
 /// </summary>
-[System.Serializable]
+[Serializable]
 public struct ActionRebindSetup
 {
     /// <summary>
@@ -25,17 +28,19 @@ public struct ActionRebindSetup
     public InputActionReference inputAction;
 
     /// <summary>
-    /// Index of the binding within the input action's bindings list.
+    /// Index of the keyboard/mouse binding within the input action's bindings list.
+    /// Corresponding gamepad bindings are resolved automatically from the same action.
     /// </summary>
-    [Tooltip("Binding index inside the input action.")]
+    [Tooltip("Keyboard/Mouse binding index inside the input action.")]
     public int bindingIndex;
 }
 
 #endregion
 
 /// <summary>
-/// Manages the key rebinding interface, handling interactive input rebinding, conflict resolution, localization, and persistent storage via <see cref="PlayerPrefs"/>.
-/// Interacts with Unity Input System (<see cref="InputActionAsset"/>, <see cref="InputActionRebindingExtensions"/>), <see cref="UIDocument"/>, and <see cref="LocalizationSettings"/>.
+/// Manages the dynamic key/button rebinding interface, automatically switching displayed bindings
+/// between Keyboard/Mouse and Gamepad based on <see cref="InputDeviceTracker"/> (Hades-style single-column UX).
+/// Handles interactive rebinding, device-scoped conflict resolution, localization, and persistent storage via <see cref="PlayerPrefs"/>.
 /// </summary>
 [RequireComponent(typeof(UIDocument))]
 public class RebindManager : MonoBehaviour
@@ -48,7 +53,7 @@ public class RebindManager : MonoBehaviour
     private const string SaveKey = "ControlBindingsSaved";
 
     /// <summary>
-    /// Input Action Asset containing action maps and default key bindings.
+    /// Input Action Asset containing action maps and default key/gamepad bindings.
     /// </summary>
     [Header("Key Configuration")]
     [SerializeField] private InputActionAsset inputAsset;
@@ -69,25 +74,15 @@ public class RebindManager : MonoBehaviour
     /// </summary>
     [SerializeField] private string restoreButtonName = "BtnRestoreControls";
 
-    /// <summary>
-    /// Reference to the attached <see cref="UIDocument"/> component.
-    /// </summary>
     private UIDocument uiDocument;
-
-    /// <summary>
-    /// UI Toolkit ScrollView container for control rebind rows.
-    /// </summary>
     private ScrollView controlsScrollView;
-
-    /// <summary>
-    /// UI Toolkit Button for resetting bindings to defaults.
-    /// </summary>
     private Button restoreDefaultsButton;
+    private InputActionRebindingExtensions.RebindingOperation currentRebindOperation;
 
     /// <summary>
-    /// Active interactive rebinding operation instance provided by Unity Input System.
+    /// Tracks active UI buttons paired with their setup so labels can update in place on device switches without losing focus.
     /// </summary>
-    private InputActionRebindingExtensions.RebindingOperation currentRebindOperation;
+    private readonly List<(Button button, ActionRebindSetup setup)> spawnedRows = new();
 
     #endregion
 
@@ -103,40 +98,55 @@ public class RebindManager : MonoBehaviour
 
     /// <summary>
     /// Caches UI elements, registers event callbacks, loads stored bindings from <see cref="PlayerPrefs"/>,
-    /// initializes localization completion listeners, and subscribes to locale changes.
-    /// Interacts with <see cref="LocalizationSettings"/>.
+    /// subscribes to <see cref="InputDeviceTracker"/> and <see cref="LocalizationSettings"/> events, and builds rows.
     /// </summary>
     private void OnEnable()
     {
         if (uiDocument == null) return;
 
         VisualElement root = uiDocument.rootVisualElement;
-
         controlsScrollView = root.Q<ScrollView>(scrollViewName);
         restoreDefaultsButton = root.Q<Button>(restoreButtonName);
 
         RegisterCallbacks();
         LoadBindings();
 
-        LocalizationSettings.InitializationOperation.Completed += _ => DrawUI();
-
         if (LocalizationSettings.InitializationOperation.IsDone)
+        {
             DrawUI();
+        }
+        else
+        {
+            LocalizationSettings.InitializationOperation.Completed += OnLocalizationInitialized;
+        }
 
         LocalizationSettings.SelectedLocaleChanged += OnLocaleChanged;
     }
 
     /// <summary>
-    /// Unregisters callbacks, unsubscribes from localization events, and disposes any active rebinding operation.
+    /// Unregisters callbacks, unsubscribes from device and localization events, and disposes any active rebinding operation.
     /// </summary>
     private void OnDisable()
     {
         UnregisterCallbacks();
 
+        LocalizationSettings.InitializationOperation.Completed -= OnLocalizationInitialized;
         LocalizationSettings.SelectedLocaleChanged -= OnLocaleChanged;
 
-        currentRebindOperation?.Dispose();
-        currentRebindOperation = null;
+        CancelAndDisposeActiveRebind();
+    }
+
+    /// <summary>
+    /// Allows pressing Escape on keyboard to cancel an active gamepad rebind operation as a universal fallback.
+    /// </summary>
+    private void Update()
+    {
+        if (currentRebindOperation != null &&
+            Keyboard.current != null &&
+            Keyboard.current.escapeKey.wasPressedThisFrame)
+        {
+            currentRebindOperation.Cancel();
+        }
     }
 
     #endregion
@@ -144,42 +154,62 @@ public class RebindManager : MonoBehaviour
     #region Callbacks & Event Registration
 
     /// <summary>
-    /// Registers click callback for the restore defaults button.
+    /// Registers UI button and <see cref="InputDeviceTracker"/> listeners.
     /// </summary>
     private void RegisterCallbacks()
     {
         if (restoreDefaultsButton != null)
             restoreDefaultsButton.clicked += RestoreDefaults;
+
+        if (InputDeviceTracker.Instance != null)
+            InputDeviceTracker.Instance.OnDeviceChanged += OnInputDeviceChanged;
     }
 
     /// <summary>
-    /// Unregisters click callback for the restore defaults button.
+    /// Unregisters UI button and <see cref="InputDeviceTracker"/> listeners.
     /// </summary>
     private void UnregisterCallbacks()
     {
         if (restoreDefaultsButton != null)
             restoreDefaultsButton.clicked -= RestoreDefaults;
+
+        if (InputDeviceTracker.Instance != null)
+            InputDeviceTracker.Instance.OnDeviceChanged -= OnInputDeviceChanged;
     }
+
+    /// <summary>
+    /// Builds the UI once Unity Localization finishes initializing.
+    /// </summary>
+    private void OnLocalizationInitialized(AsyncOperationHandle<LocalizationSettings> _) => DrawUI();
 
     /// <summary>
     /// Triggers UI redraw when the selected localization locale changes.
     /// </summary>
-    /// <param name="_">The newly selected <see cref="Locale"/>.</param>
     private void OnLocaleChanged(Locale _) => DrawUI();
+
+    /// <summary>
+    /// Updates all binding button texts in place when the player switches between Keyboard/Mouse and Gamepad,
+    /// preserving UI focus during controller navigation.
+    /// </summary>
+    private void OnInputDeviceChanged(InputDeviceType _)
+    {
+        if (currentRebindOperation != null) return;
+        RefreshAllButtonTexts();
+    }
 
     #endregion
 
     #region UI Generation
 
     /// <summary>
-    /// Clears and dynamically populates the controls ScrollView with action rebind rows.
-    /// Interacts with <see cref="ActionRebindSetup"/> and UI Toolkit.
+    /// Clears and populates the controls ScrollView with action rebind rows.
     /// </summary>
     private void DrawUI()
     {
         if (controlsScrollView == null || actionsToRebind == null) return;
 
         controlsScrollView.Clear();
+        spawnedRows.Clear();
 
         foreach (ActionRebindSetup setup in actionsToRebind)
         {
@@ -190,11 +220,8 @@ public class RebindManager : MonoBehaviour
     }
 
     /// <summary>
-    /// Creates a UI row visual element containing a localized text label and a rebind button for an action setup.
-    /// Interacts with <see cref="LocalizedString.GetLocalizedStringAsync"/> and UI Toolkit controls.
+    /// Creates a UI row containing a localized action label and a dynamic rebind button.
     /// </summary>
-    /// <param name="setup">The action rebind setup configuration.</param>
-    /// <returns>A configured <see cref="VisualElement"/> row.</returns>
     private VisualElement CreateRow(ActionRebindSetup setup)
     {
         VisualElement row = new();
@@ -211,10 +238,14 @@ public class RebindManager : MonoBehaviour
         label.style.unityTextAlign = TextAnchor.MiddleLeft;
 
         var loadOp = setup.labelText.GetLocalizedStringAsync();
-        loadOp.Completed += op => label.text = op.Result;
-
         if (loadOp.IsDone)
+        {
             label.text = loadOp.Result;
+        }
+        else
+        {
+            loadOp.Completed += op => label.text = op.Result;
+        }
 
         Button button = new();
         button.AddToClassList("menu-button");
@@ -222,9 +253,10 @@ public class RebindManager : MonoBehaviour
         button.style.height = 44;
         button.style.marginBottom = 0;
 
-        UpdateButtonText(button, setup);
-
+        UpdateButtonText(button, setup, GetActiveDevice());
         button.clicked += () => StartRebind(setup, button);
+
+        spawnedRows.Add((button, setup));
 
         row.Add(label);
         row.Add(button);
@@ -232,129 +264,323 @@ public class RebindManager : MonoBehaviour
         return row;
     }
 
+    /// <summary>
+    /// Refreshes the binding labels of all currently spawned buttons for the active input device without rebuilding the DOM.
+    /// </summary>
+    private void RefreshAllButtonTexts()
+    {
+        InputDeviceType activeDevice = GetActiveDevice();
+        for (int i = 0; i < spawnedRows.Count; i++)
+        {
+            var entry = spawnedRows[i];
+            if (entry.button != null)
+            {
+                UpdateButtonText(entry.button, entry.setup, activeDevice);
+            }
+        }
+    }
+
+    #endregion
+
+    #region Device & Binding Resolution
+
+    /// <summary>
+    /// Returns the currently active input device family from <see cref="InputDeviceTracker"/>, defaulting to Keyboard/Mouse.
+    /// </summary>
+    private static InputDeviceType GetActiveDevice()
+    {
+        return InputDeviceTracker.Instance != null
+            ? InputDeviceTracker.Instance.CurrentDevice
+            : InputDeviceType.KeyboardMouse;
+    }
+
+    /// <summary>
+    /// Resolves the binding index on <paramref name="action"/> corresponding to the requested <paramref name="device"/>.
+    /// Uses <paramref name="keyboardBindingIndex"/> directly for Keyboard/Mouse, and automatically matches the
+    /// corresponding Gamepad binding (including composite parts such as D-Pad negative/positive) for Gamepad mode.
+    /// </summary>
+    private static int ResolveBindingIndex(InputAction action, int keyboardBindingIndex, InputDeviceType device)
+    {
+        if (action == null || keyboardBindingIndex < 0 || keyboardBindingIndex >= action.bindings.Count)
+            return -1;
+
+        if (device == InputDeviceType.KeyboardMouse)
+            return keyboardBindingIndex;
+
+        InputBinding referenceBinding = action.bindings[keyboardBindingIndex];
+
+        if (referenceBinding.isPartOfComposite)
+        {
+            for (int i = 0; i < action.bindings.Count; i++)
+            {
+                InputBinding candidate = action.bindings[i];
+                if (candidate.isPartOfComposite &&
+                    string.Equals(candidate.name, referenceBinding.name, StringComparison.OrdinalIgnoreCase) &&
+                    IsGamepadBinding(candidate))
+                {
+                    return i;
+                }
+            }
+            return -1;
+        }
+
+        for (int i = 0; i < action.bindings.Count; i++)
+        {
+            InputBinding candidate = action.bindings[i];
+            if (!candidate.isComposite && !candidate.isPartOfComposite && IsGamepadBinding(candidate))
+            {
+                return i;
+            }
+        }
+
+        return -1;
+    }
+
+    /// <summary>
+    /// Determines whether an <see cref="InputBinding"/> belongs to the Gamepad control scheme.
+    /// Checks both binding groups and default path so unbound overrides ("") remain identifiable.
+    /// </summary>
+    private static bool IsGamepadBinding(InputBinding binding)
+    {
+        if (!string.IsNullOrEmpty(binding.groups) &&
+            binding.groups.IndexOf("Gamepad", StringComparison.OrdinalIgnoreCase) >= 0)
+        {
+            return true;
+        }
+
+        if (!string.IsNullOrEmpty(binding.path) &&
+            binding.path.StartsWith("<Gamepad>", StringComparison.OrdinalIgnoreCase))
+        {
+            return true;
+        }
+
+        return false;
+    }
+
     #endregion
 
     #region Rebinding Logic
 
     /// <summary>
-    /// Initiates an interactive rebinding operation for the specified input action.
-    /// Disables action, displays listening prompt on button, and configures cancellation / completion callbacks.
-    /// Interacts with <see cref="InputActionRebindingExtensions"/>.
+    /// Initiates an interactive rebinding operation restricted to the currently active device family.
+    /// Excludes analog sticks on Gamepad so only D-Pad and buttons can be bound.
     /// </summary>
-    /// <param name="setup">Action rebind setup configuration.</param>
-    /// <param name="button">Target UI button clicked to rebind.</param>
     private void StartRebind(ActionRebindSetup setup, Button button)
     {
         if (currentRebindOperation != null) return;
 
-        InputAction action = setup.inputAction.action;
+        InputAction action = setup.inputAction != null ? setup.inputAction.action : null;
         if (action == null) return;
+
+        InputDeviceType targetDevice = GetActiveDevice();
+        int targetBindingIndex = ResolveBindingIndex(action, setup.bindingIndex, targetDevice);
+        if (targetBindingIndex < 0) return;
+
+        if (InputDeviceTracker.Instance != null)
+            InputDeviceTracker.Instance.IsSwitchingLocked = true;
 
         action.Disable();
 
-        button.text = "[ Pressione ]";
+        button.text = "[ ... ]";
         button.Blur();
 
-        currentRebindOperation = action
-            .PerformInteractiveRebinding(setup.bindingIndex)
-            .WithControlsExcluding("<Mouse>/position")
-            .WithControlsExcluding("<Mouse>/delta")
-            .WithCancelingThrough("<Keyboard>/escape")
-            .OnMatchWaitForAnother(0.1f)
-            .OnComplete(op => OnRebindComplete(op, setup))
-            .OnCancel(op => OnRebindCanceled(op, setup, button))
+        var rebind = action
+            .PerformInteractiveRebinding(targetBindingIndex)
+            .OnMatchWaitForAnother(0.1f);
+
+        if (targetDevice == InputDeviceType.Gamepad)
+        {
+            rebind
+                .WithControlsHavingToMatchPath("<Gamepad>")
+                .WithControlsExcluding("<Gamepad>/leftStick")
+                .WithControlsExcluding("<Gamepad>/rightStick")
+                .WithControlsExcluding("<Gamepad>/start")
+                .WithCancelingThrough("<Gamepad>/start");
+        }
+        else
+        {
+            rebind
+                .WithControlsExcluding("<Gamepad>")
+                .WithControlsExcluding("<Joystick>")
+                .WithControlsExcluding("<XRController>")
+                .WithControlsExcluding("<Touchscreen>")
+                .WithControlsExcluding("<Mouse>/position")
+                .WithControlsExcluding("<Mouse>/delta")
+                .WithControlsExcluding("<Mouse>/scroll")
+                .WithCancelingThrough("<Keyboard>/escape");
+        }
+
+        currentRebindOperation = rebind
+            .OnComplete(op => OnRebindComplete(op, setup, targetBindingIndex, targetDevice))
+            .OnCancel(op => OnRebindCanceled(op, setup, button, targetDevice))
             .Start();
     }
 
     /// <summary>
-    /// Handles completion of interactive rebinding operation. Resolves binding conflicts, enables action, saves overrides, and redraws UI.
+    /// Completes the rebind operation, resolves conflicts within the same device family, saves overrides, and refreshes labels.
     /// </summary>
-    /// <param name="operation">The completed rebinding operation.</param>
-    /// <param name="setup">Action rebind setup configuration.</param>
     private void OnRebindComplete(
         InputActionRebindingExtensions.RebindingOperation operation,
-        ActionRebindSetup setup)
+        ActionRebindSetup setup,
+        int targetBindingIndex,
+        InputDeviceType targetDevice)
     {
         operation.Dispose();
         currentRebindOperation = null;
 
+        if (InputDeviceTracker.Instance != null)
+            InputDeviceTracker.Instance.IsSwitchingLocked = false;
+
         InputAction action = setup.inputAction.action;
         if (action == null) return;
 
-        string newPath = action.bindings[setup.bindingIndex].effectivePath;
-        ResolveConflicts(setup, newPath);
+        string newPath = action.bindings[targetBindingIndex].effectivePath;
+        ResolveConflicts(setup, targetBindingIndex, targetDevice, newPath);
 
         action.Enable();
         SaveBindings();
-        DrawUI();
+        RefreshAllButtonTexts();
     }
 
     /// <summary>
-    /// Checks for duplicate bindings across configured actions and unbinds conflicting entries.
+    /// Unbinds any other action slot within the same device family that already uses <paramref name="newPath"/>.
     /// </summary>
-    /// <param name="changedSetup">The action setup being assigned the new binding.</param>
-    /// <param name="newPath">The newly assigned control path string.</param>
-    private void ResolveConflicts(ActionRebindSetup changedSetup, string newPath)
+    private void ResolveConflicts(
+        ActionRebindSetup changedSetup,
+        int changedBindingIndex,
+        InputDeviceType device,
+        string newPath)
     {
+        if (string.IsNullOrEmpty(newPath)) return;
+
         foreach (ActionRebindSetup otherSetup in actionsToRebind)
         {
-            InputAction otherAction = otherSetup.inputAction.action;
+            InputAction otherAction = otherSetup.inputAction != null ? otherSetup.inputAction.action : null;
             if (otherAction == null) continue;
 
-            bool isSameBinding =
-                otherAction == changedSetup.inputAction.action &&
-                otherSetup.bindingIndex == changedSetup.bindingIndex;
+            int otherIndex = ResolveBindingIndex(otherAction, otherSetup.bindingIndex, device);
+            if (otherIndex < 0 || otherIndex >= otherAction.bindings.Count) continue;
 
-            if (isSameBinding) continue;
-            if (otherSetup.bindingIndex >= otherAction.bindings.Count) continue;
+            bool isSameSlot = otherAction == changedSetup.inputAction.action && otherIndex == changedBindingIndex;
+            if (isSameSlot) continue;
 
-            InputBinding binding = otherAction.bindings[otherSetup.bindingIndex];
-            string currentPath = binding.hasOverrides ? binding.overridePath : binding.path;
+            InputBinding otherBinding = otherAction.bindings[otherIndex];
+            string currentPath = otherBinding.hasOverrides ? otherBinding.overridePath : otherBinding.path;
 
-            if (currentPath == newPath)
-                otherAction.ApplyBindingOverride(otherSetup.bindingIndex, string.Empty);
+            if (PathsMatch(currentPath, newPath))
+            {
+                otherAction.ApplyBindingOverride(otherIndex, string.Empty);
+            }
         }
     }
 
     /// <summary>
-    /// Handles cancellation of interactive rebinding operation (e.g., via Escape key).
-    /// Re-enables the action and restores button display text.
+    /// Compares two Input System control paths in a layout-agnostic way (e.g. "&lt;Keyboard&gt;/d" vs "/Keyboard/d").
     /// </summary>
-    /// <param name="operation">The canceled rebinding operation.</param>
-    /// <param name="setup">Action rebind setup configuration.</param>
-    /// <param name="button">UI button element.</param>
+    private static bool PathsMatch(string pathA, string pathB)
+    {
+        if (string.IsNullOrEmpty(pathA) || string.IsNullOrEmpty(pathB)) return false;
+        if (string.Equals(pathA, pathB, StringComparison.OrdinalIgnoreCase)) return true;
+
+        bool isMouseA = pathA.IndexOf("Mouse", StringComparison.OrdinalIgnoreCase) >= 0;
+        bool isMouseB = pathB.IndexOf("Mouse", StringComparison.OrdinalIgnoreCase) >= 0;
+        if (isMouseA != isMouseB) return false;
+
+        string normA = NormalizeControlPath(pathA);
+        string normB = NormalizeControlPath(pathB);
+        return string.Equals(normA, normB, StringComparison.OrdinalIgnoreCase);
+    }
+
+    /// <summary>
+    /// Normalizes device path syntax so runtime override paths (e.g. "&lt;XInputControllerWindows&gt;/buttonSouth")
+    /// match generic layout paths (e.g. "&lt;Gamepad&gt;/buttonSouth").
+    /// </summary>
+    private static string NormalizeControlPath(string path)
+    {
+        string trimmed = path.Trim().TrimStart('/');
+        int slashIdx = trimmed.IndexOf('/');
+        return slashIdx >= 0 ? trimmed.Substring(slashIdx + 1) : trimmed;
+    }
+
+    /// <summary>
+    /// Handles cancellation of an interactive rebind operation, unlocking device tracking and restoring button text.
+    /// </summary>
     private void OnRebindCanceled(
         InputActionRebindingExtensions.RebindingOperation operation,
         ActionRebindSetup setup,
-        Button button)
+        Button button,
+        InputDeviceType targetDevice)
     {
         operation.Dispose();
         currentRebindOperation = null;
 
+        if (InputDeviceTracker.Instance != null)
+            InputDeviceTracker.Instance.IsSwitchingLocked = false;
+
         setup.inputAction.action?.Enable();
-        UpdateButtonText(button, setup);
+        UpdateButtonText(button, setup, targetDevice);
     }
 
     /// <summary>
-    /// Updates UI button text to display human-readable name of assigned key binding.
-    /// Interacts with <see cref="InputControlPath.ToHumanReadableString(string, InputControlPath.HumanReadableStringOptions)"/>.
+    /// Safely cancels and disposes any active rebind operation when leaving the menu.
     /// </summary>
-    /// <param name="button">UI button to update.</param>
-    /// <param name="setup">Action rebind setup configuration.</param>
-    private void UpdateButtonText(Button button, ActionRebindSetup setup)
+    private void CancelAndDisposeActiveRebind()
     {
-        InputAction action = setup.inputAction.action;
-        if (action == null) return;
-        if (setup.bindingIndex >= action.bindings.Count) return;
+        if (currentRebindOperation != null)
+        {
+            currentRebindOperation.Cancel();
+            currentRebindOperation?.Dispose();
+            currentRebindOperation = null;
+        }
 
-        InputBinding binding = action.bindings[setup.bindingIndex];
+        if (InputDeviceTracker.Instance != null)
+            InputDeviceTracker.Instance.IsSwitchingLocked = false;
+    }
+
+    /// <summary>
+    /// Updates a row button's text with the human-readable control name for the specified device family.
+    /// Uses connected gamepad metadata (e.g. Xbox A/B/X/Y or PlayStation symbols/names) when available.
+    /// </summary>
+    private void UpdateButtonText(Button button, ActionRebindSetup setup, InputDeviceType device)
+    {
+        InputAction action = setup.inputAction != null ? setup.inputAction.action : null;
+        if (action == null) return;
+
+        int bindingIndex = ResolveBindingIndex(action, setup.bindingIndex, device);
+        if (bindingIndex < 0 || bindingIndex >= action.bindings.Count)
+        {
+            button.text = "---";
+            return;
+        }
+
+        InputBinding binding = action.bindings[bindingIndex];
         string path = binding.hasOverrides ? binding.overridePath : binding.path;
 
-        button.text = string.IsNullOrEmpty(path)
-            ? "---"
-            : InputControlPath.ToHumanReadableString(
-                path,
-                InputControlPath.HumanReadableStringOptions.OmitDevice);
+        if (string.IsNullOrEmpty(path))
+        {
+            button.text = "---";
+            return;
+        }
+
+        if (device == InputDeviceType.Gamepad && Gamepad.current != null)
+        {
+            InputControl control = InputControlPath.TryFindControl(Gamepad.current, path);
+            if (control != null)
+            {
+                string display = !string.IsNullOrWhiteSpace(control.shortDisplayName)
+                    ? control.shortDisplayName
+                    : control.displayName;
+                if (!string.IsNullOrWhiteSpace(display))
+                {
+                    button.text = display;
+                    return;
+                }
+            }
+        }
+
+        button.text = InputControlPath.ToHumanReadableString(
+            path,
+            InputControlPath.HumanReadableStringOptions.OmitDevice);
     }
 
     #endregion
@@ -383,20 +609,32 @@ public class RebindManager : MonoBehaviour
     }
 
     /// <summary>
-    /// Cancels any active rebind operation, removes all binding overrides from <see cref="InputActionAsset"/>,
-    /// deletes stored preferences in <see cref="PlayerPrefs"/>, and redraws UI.
+    /// Cancels any active rebind operation, restores default bindings for the currently active device family
+    /// (preserving custom bindings on the other device), persists overrides, and refreshes UI labels.
     /// </summary>
     private void RestoreDefaults()
     {
-        currentRebindOperation?.Cancel();
+        CancelAndDisposeActiveRebind();
 
-        if (inputAsset != null)
+        if (actionsToRebind != null)
         {
-            inputAsset.RemoveAllBindingOverrides();
-            PlayerPrefs.DeleteKey(SaveKey);
+            InputDeviceType activeDevice = GetActiveDevice();
+            foreach (ActionRebindSetup setup in actionsToRebind)
+            {
+                InputAction action = setup.inputAction != null ? setup.inputAction.action : null;
+                if (action == null) continue;
+
+                int idx = ResolveBindingIndex(action, setup.bindingIndex, activeDevice);
+                if (idx >= 0 && idx < action.bindings.Count)
+                {
+                    action.RemoveBindingOverride(idx);
+                }
+            }
+
+            SaveBindings();
         }
 
-        DrawUI();
+        RefreshAllButtonTexts();
     }
 
     #endregion
