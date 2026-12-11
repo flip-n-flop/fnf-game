@@ -1,14 +1,15 @@
 using System.Collections.Generic;
 using UnityEngine;
-using UnityEngine.UIElements;
+using UnityEngine.InputSystem;
 using UnityEngine.Localization;
 using UnityEngine.Localization.Settings;
+using UnityEngine.UIElements;
 
 /// <summary>
 /// Orchestrates the settings menu tabs and panel navigation.
-/// Responsible for caching navigation UI elements, toggling active tab panels, returning to main menu,
+/// Responsible for caching navigation UI elements, toggling active tab panels, handling L1/R1 and arrow tab cycling,
 /// and delegating tab-specific logic to <see cref="ISettingsTab"/> implementations (<see cref="AudioSettingsTab"/>, <see cref="VideoSettingsTab"/>, <see cref="ColorSettingsTab"/>).
-/// Interacts with <see cref="UIDocument"/> and Unity <see cref="LocalizationSettings"/>.
+/// Interacts with <see cref="UIDocument"/>, <see cref="InputDeviceTracker"/>, and Unity <see cref="LocalizationSettings"/>.
 /// </summary>
 [RequireComponent(typeof(UIDocument))]
 public class ConfigManager : MonoBehaviour
@@ -26,56 +27,37 @@ public class ConfigManager : MonoBehaviour
 
     #region Private Fields
 
-    /// <summary>
-    /// Reference to the <see cref="UIDocument"/> component attached to this GameObject.
-    /// </summary>
     private UIDocument uiDocument;
-
-    /// <summary>
-    /// Root visual element container extracted from <see cref="UIDocument"/>.
-    /// </summary>
     private VisualElement root;
+    private VisualElement configContainer;
+    private VisualElement rgbOverlay;
 
-    /// <summary>Tab navigation button for Colors panel.</summary>
+    private Button btnTabPrev;
+    private Button btnTabNext;
     private Button btnTabColors;
-
-    /// <summary>Tab navigation button for Audio panel.</summary>
     private Button btnTabAudio;
-
-    /// <summary>Tab navigation button for Video panel.</summary>
     private Button btnTabVideo;
-
-    /// <summary>Tab navigation button for Controls panel.</summary>
     private Button btnTabControls;
-
-    /// <summary>Button to navigate back to the main menu.</summary>
     private Button btnBack;
 
-    /// <summary>Visual element container for the Colors settings panel.</summary>
     private VisualElement panelColor;
-
-    /// <summary>Visual element container for the Audio settings panel.</summary>
     private VisualElement panelAudio;
-
-    /// <summary>Visual element container for the Video settings panel.</summary>
     private VisualElement panelVideo;
-
-    /// <summary>Visual element container for the Controls settings panel.</summary>
     private VisualElement panelControls;
 
-    /// <summary>List of all tab panel visual elements for bulk visibility toggling.</summary>
+    /// <summary>Ordered list of tab panels matching their left-to-right visual order.</summary>
     private readonly List<VisualElement> panels = new();
+
+    /// <summary>Ordered list of tab buttons matching <see cref="panels"/>.</summary>
+    private readonly List<Button> tabButtons = new();
 
     /// <summary>List of active <see cref="ISettingsTab"/> module implementations.</summary>
     private readonly List<ISettingsTab> tabs = new();
 
-    /// <summary>Delegated Audio settings tab handler.</summary>
+    private int activeTabIndex;
+
     private AudioSettingsTab audioTab;
-
-    /// <summary>Delegated Video settings tab handler.</summary>
     private VideoSettingsTab videoTab;
-
-    /// <summary>Delegated Colors settings tab handler.</summary>
     private ColorSettingsTab colorTab;
 
     #endregion
@@ -91,8 +73,8 @@ public class ConfigManager : MonoBehaviour
     }
 
     /// <summary>
-    /// Extracts UI root element, caches panels, initializes tab modules, registers UI callbacks,
-    /// displays the default Video tab, and subscribes to locale changes via <see cref="LocalizationSettings.SelectedLocaleChanged"/>.
+    /// Extracts UI root element, caches panels, initializes tab modules, registers UI and device callbacks,
+    /// displays the default Video tab, and subscribes to locale changes.
     /// </summary>
     private void OnEnable()
     {
@@ -104,6 +86,7 @@ public class ConfigManager : MonoBehaviour
         CachePanels();
         InitTabs();
         RegisterCallbacks();
+        UpdateTabArrowPrompts();
 
         ShowTab(panelVideo);
 
@@ -111,7 +94,7 @@ public class ConfigManager : MonoBehaviour
     }
 
     /// <summary>
-    /// Unregisters UI callbacks and unsubscribes from <see cref="LocalizationSettings.SelectedLocaleChanged"/> event to prevent memory leaks.
+    /// Unregisters UI, device, and localization callbacks to prevent memory leaks.
     /// </summary>
     private void OnDisable()
     {
@@ -120,19 +103,84 @@ public class ConfigManager : MonoBehaviour
         LocalizationSettings.SelectedLocaleChanged -= OnLocaleChanged;
     }
 
+    /// <summary>
+    /// Handles gamepad L1/R1 (shoulder) input to cycle between configuration tabs while the settings menu is visible.
+    /// </summary>
+    private void Update()
+    {
+        if (RebindManager.IsAnyRebindActive) return;
+        if (!IsConfigVisible()) return;
+        if (IsRgbOverlayOpen()) return;
+
+        Gamepad gamepad = Gamepad.current;
+        if (gamepad == null) return;
+
+        if (gamepad.leftShoulder.wasPressedThisFrame)
+        {
+            SwitchTabByOffset(-1, focusTabContent: true);
+        }
+        else if (gamepad.rightShoulder.wasPressedThisFrame)
+        {
+            SwitchTabByOffset(1, focusTabContent: true);
+        }
+    }
+
     #endregion
 
-    #region Localization Event Handlers
+    #region Public API
+
+    /// <summary>
+    /// Checks whether the custom RGB color modal overlay is currently visible.
+    /// </summary>
+    /// <returns>True if the RGB overlay is open.</returns>
+    public bool IsRgbOverlayOpen()
+    {
+        return rgbOverlay != null && rgbOverlay.resolvedStyle.display != DisplayStyle.None;
+    }
+
+    /// <summary>
+    /// Closes the RGB color modal overlay if it is currently open.
+    /// </summary>
+    /// <returns>True if the overlay was open and closed; otherwise false.</returns>
+    public bool TryCloseRgbOverlay()
+    {
+        if (!IsRgbOverlayOpen()) return false;
+
+        rgbOverlay.style.display = DisplayStyle.None;
+        FocusActiveTab();
+        return true;
+    }
+
+    /// <summary>
+    /// Moves UI focus to the currently active tab button so gamepad users can immediately navigate the settings panel.
+    /// </summary>
+    public void FocusActiveTab()
+    {
+        if (activeTabIndex >= 0 && activeTabIndex < tabButtons.Count && tabButtons[activeTabIndex] != null)
+        {
+            tabButtons[activeTabIndex].Focus();
+        }
+    }
+
+    #endregion
+
+    #region Event Handlers
 
     /// <summary>
     /// Callback triggered when the active localization locale is changed.
-    /// Notifies all registered <see cref="ISettingsTab"/> modules.
     /// </summary>
-    /// <param name="newLocale">The newly selected <see cref="Locale"/>.</param>
     private void OnLocaleChanged(Locale newLocale)
     {
         foreach (var tab in tabs)
             tab.OnLocaleChanged();
+    }
+
+    /// <summary>
+    /// Updates the left/right tab arrow button labels whenever the active input device changes.
+    /// </summary>
+    private void OnInputDeviceChanged(InputDeviceType _)
+    {
+        UpdateTabArrowPrompts();
     }
 
     #endregion
@@ -140,12 +188,15 @@ public class ConfigManager : MonoBehaviour
     #region UI Initialization & Caching
 
     /// <summary>
-    /// Queries and caches navigation buttons and panel visual elements from UI root.
-    /// Queries: "BtnTabColors", "BtnTabAudio", "BtnTabVideo", "BtnTabControls", "BtnBack",
-    /// "PanelColor", "PanelAudio", "PanelVideo", "PanelControls".
+    /// Queries and caches navigation buttons, arrow buttons, and panel visual elements from UI root.
     /// </summary>
     private void CachePanels()
     {
+        configContainer = root.Q<VisualElement>("ConfigContainer");
+        rgbOverlay = root.Q<VisualElement>("RGBOverlay");
+
+        btnTabPrev = root.Q<Button>("BtnTabPrev");
+        btnTabNext = root.Q<Button>("BtnTabNext");
         btnTabColors = root.Q<Button>("BtnTabColors");
         btnTabAudio = root.Q<Button>("BtnTabAudio");
         btnTabVideo = root.Q<Button>("BtnTabVideo");
@@ -162,11 +213,16 @@ public class ConfigManager : MonoBehaviour
         panels.Add(panelAudio);
         panels.Add(panelVideo);
         panels.Add(panelControls);
+
+        tabButtons.Clear();
+        tabButtons.Add(btnTabColors);
+        tabButtons.Add(btnTabAudio);
+        tabButtons.Add(btnTabVideo);
+        tabButtons.Add(btnTabControls);
     }
 
     /// <summary>
-    /// Instantiates delegated settings tab modules (<see cref="AudioSettingsTab"/>, <see cref="VideoSettingsTab"/>, <see cref="ColorSettingsTab"/>)
-    /// and initializes them with the root visual element.
+    /// Instantiates delegated settings tab modules and initializes them with the root visual element.
     /// </summary>
     private void InitTabs()
     {
@@ -188,30 +244,40 @@ public class ConfigManager : MonoBehaviour
     #region Callback Registration
 
     /// <summary>
-    /// Registers click event handlers for tab navigation buttons and delegates callback registration to tab modules.
+    /// Registers click event handlers for tab buttons, arrow buttons, device tracker, and delegated tabs.
     /// </summary>
     private void RegisterCallbacks()
     {
+        if (btnTabPrev != null) btnTabPrev.clicked += OnPrevTabClicked;
+        if (btnTabNext != null) btnTabNext.clicked += OnNextTabClicked;
         if (btnTabColors != null) btnTabColors.clicked += ShowColorsTab;
         if (btnTabAudio != null) btnTabAudio.clicked += ShowAudioTab;
         if (btnTabVideo != null) btnTabVideo.clicked += ShowVideoTab;
         if (btnTabControls != null) btnTabControls.clicked += ShowControlsTab;
         if (btnBack != null) btnBack.clicked += OnBackClicked;
 
+        if (InputDeviceTracker.Instance != null)
+            InputDeviceTracker.Instance.OnDeviceChanged += OnInputDeviceChanged;
+
         foreach (var tab in tabs)
             tab.RegisterCallbacks();
     }
 
     /// <summary>
-    /// Unregisters click event handlers for tab navigation buttons and delegates callback unregistration to tab modules.
+    /// Unregisters all UI and device tracker callbacks.
     /// </summary>
     private void UnregisterCallbacks()
     {
+        if (btnTabPrev != null) btnTabPrev.clicked -= OnPrevTabClicked;
+        if (btnTabNext != null) btnTabNext.clicked -= OnNextTabClicked;
         if (btnTabColors != null) btnTabColors.clicked -= ShowColorsTab;
         if (btnTabAudio != null) btnTabAudio.clicked -= ShowAudioTab;
         if (btnTabVideo != null) btnTabVideo.clicked -= ShowVideoTab;
         if (btnTabControls != null) btnTabControls.clicked -= ShowControlsTab;
         if (btnBack != null) btnBack.clicked -= OnBackClicked;
+
+        if (InputDeviceTracker.Instance != null)
+            InputDeviceTracker.Instance.OnDeviceChanged -= OnInputDeviceChanged;
 
         foreach (var tab in tabs)
             tab.UnregisterCallbacks();
@@ -221,37 +287,107 @@ public class ConfigManager : MonoBehaviour
 
     #region Navigation & Tab Display
 
-    /// <summary>Shows the Colors settings panel.</summary>
+    private void OnPrevTabClicked() => SwitchTabByOffset(-1, focusTabContent: false);
+    private void OnNextTabClicked() => SwitchTabByOffset(1, focusTabContent: false);
     private void ShowColorsTab() => ShowTab(panelColor);
-
-    /// <summary>Shows the Audio settings panel.</summary>
     private void ShowAudioTab() => ShowTab(panelAudio);
-
-    /// <summary>Shows the Video settings panel.</summary>
     private void ShowVideoTab() => ShowTab(panelVideo);
-
-    /// <summary>Shows the Controls settings panel.</summary>
     private void ShowControlsTab() => ShowTab(panelControls);
 
     /// <summary>
-    /// Hides all tab panels and displays only the specified active panel element.
+    /// Cycles the active configuration tab by <paramref name="delta"/> (wrapping around the ends).
     /// </summary>
-    /// <param name="activePanel">The <see cref="VisualElement"/> panel to show.</param>
-    private void ShowTab(VisualElement activePanel)
+    private void SwitchTabByOffset(int delta, bool focusTabContent)
     {
-        foreach (var panel in panels)
-        {
-            if (panel != null)
-                panel.style.display = DisplayStyle.None;
-        }
+        if (panels.Count == 0) return;
 
-        if (activePanel != null)
-            activePanel.style.display = DisplayStyle.Flex;
+        int nextIndex = (activeTabIndex + delta + panels.Count) % panels.Count;
+        ShowTab(panels[nextIndex]);
+
+        if (focusTabContent && nextIndex < tabButtons.Count && tabButtons[nextIndex] != null)
+        {
+            tabButtons[nextIndex].Focus();
+        }
     }
 
     /// <summary>
-    /// Navigates back from options menu to the main menu by toggling panel displays ("PanelOptions" and "PanelMain")
-    /// and refocusing the Options button.
+    /// Hides all tab panels, displays the target panel, and highlights the corresponding tab button.
+    /// </summary>
+    private void ShowTab(VisualElement activePanel)
+    {
+        for (int i = 0; i < panels.Count; i++)
+        {
+            bool isActive = panels[i] == activePanel;
+            if (panels[i] != null)
+                panels[i].style.display = isActive ? DisplayStyle.Flex : DisplayStyle.None;
+
+            if (i < tabButtons.Count && tabButtons[i] != null)
+            {
+                if (isActive)
+                {
+                    activeTabIndex = i;
+                    tabButtons[i].AddToClassList("tab-button-active");
+                }
+                else
+                {
+                    tabButtons[i].RemoveFromClassList("tab-button-active");
+                }
+            }
+        }
+    }
+
+    /// <summary>
+    /// Updates the side tab-cycling buttons to show "&lt;" / "&gt;" on Keyboard/Mouse
+    /// and bumper prompts (e.g. "L1" / "R1" or "LB" / "RB") on Gamepad.
+    /// </summary>
+    private void UpdateTabArrowPrompts()
+    {
+        bool isGamepad = InputDeviceTracker.Instance != null &&
+                         InputDeviceTracker.Instance.CurrentDevice == InputDeviceType.Gamepad;
+
+        if (!isGamepad)
+        {
+            if (btnTabPrev != null) btnTabPrev.text = "<";
+            if (btnTabNext != null) btnTabNext.text = ">";
+            return;
+        }
+
+        string leftLabel = "L1";
+        string rightLabel = "R1";
+
+        Gamepad gamepad = Gamepad.current;
+        if (gamepad != null)
+        {
+            if (!string.IsNullOrWhiteSpace(gamepad.leftShoulder.shortDisplayName))
+                leftLabel = gamepad.leftShoulder.shortDisplayName;
+            if (!string.IsNullOrWhiteSpace(gamepad.rightShoulder.shortDisplayName))
+                rightLabel = gamepad.rightShoulder.shortDisplayName;
+        }
+
+        if (btnTabPrev != null) btnTabPrev.text = leftLabel;
+        if (btnTabNext != null) btnTabNext.text = rightLabel;
+    }
+
+    /// <summary>
+    /// Checks whether the configuration container and all of its ancestors are currently visible in the UI hierarchy.
+    /// </summary>
+    private bool IsConfigVisible()
+    {
+        if (configContainer == null) return false;
+
+        VisualElement current = configContainer;
+        while (current != null)
+        {
+            if (current.ClassListContains("hidden") || current.resolvedStyle.display == DisplayStyle.None)
+                return false;
+            current = current.parent;
+        }
+
+        return true;
+    }
+
+    /// <summary>
+    /// Navigates back from options menu to the main menu by toggling panel displays.
     /// </summary>
     private void OnBackClicked()
     {
